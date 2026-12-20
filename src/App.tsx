@@ -78,6 +78,11 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
 
   useEffect(() => { localStorage.setItem('mrk-menu', JSON.stringify(menuItems)) }, [menuItems])
   useEffect(() => { localStorage.setItem('mrk-orders', JSON.stringify(orders)) }, [orders])
+  useEffect(() => {
+    const syncQrOrders = () => setOrders(readStore('mrk-orders', []))
+    window.addEventListener('mrk-workspace-orders-updated', syncQrOrders)
+    return () => window.removeEventListener('mrk-workspace-orders-updated', syncQrOrders)
+  }, [])
   useEffect(() => { localStorage.setItem('mrk-tables', JSON.stringify(tables)) }, [tables])
   useEffect(() => { localStorage.setItem('mrk-stock', JSON.stringify(stock)) }, [stock])
   useEffect(() => { localStorage.setItem('mrk-recipes', JSON.stringify(recipes)) }, [recipes])
