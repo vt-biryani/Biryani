@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './lib/supabase'
 
 const KEYS = ['mrk-menu', 'mrk-orders', 'mrk-tables', 'mrk-stock', 'mrk-recipes'] as const
@@ -24,23 +24,23 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
   const [message, setMessage] = useState('')
   const [alertsEnabled, setAlertsEnabled] = useState(false)
   const [alertMessage, setAlertMessage] = useState('')
+  const alertAudioRef = useRef<AudioContext | null>(null)
+  const enableAlerts = async () => {
+    try {
+      const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (AudioContextClass) { alertAudioRef.current = new AudioContextClass(); await alertAudioRef.current.resume() }
+      if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission()
+      setAlertsEnabled(true); setAlertMessage('Order alerts enabled on this device.')
+    } catch { setAlertMessage('Could not enable alerts. Please check browser settings.') }
+  }
   useEffect(() => {
     const client = supabase
     if (!client) { setMessage('Supabase is not configured.'); setReady(true); return }
     let active = true
     let remoteUpdate = false
     let saveTimer: number | undefined
-    let alertAudio: AudioContext | null = null
-    const enableAlerts = async () => {
-      try {
-        const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-        if (AudioContextClass) { alertAudio = new AudioContextClass(); await alertAudio.resume() }
-        if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission()
-        setAlertsEnabled(true)
-        setAlertMessage('Order alerts enabled on this device.')
-      } catch { setAlertMessage('Could not enable alerts. Please check browser settings.') }
-    }
     const playOrderAlert = () => {
+      const alertAudio = alertAudioRef.current
       if (!alertAudio || alertAudio.state !== 'running') return
       const now = alertAudio.currentTime
       ;[0, 0.22, 0.44].forEach((offset, index) => {
