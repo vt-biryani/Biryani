@@ -178,23 +178,23 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
       if (/^[=+@-]/.test(text)) text = "'" + text
       return '"' + text.replace(/"/g, '""') + '"'
     }
-    const rows = reportOrders.map(order => [
+    const rows: (string | number)[][] = reportOrders.map(order => [
       order.id, new Date(order.createdAt).toLocaleString('en-IN'), order.type,
       order.table, order.payment, order.status,
-      order.items.map(item => `${item.name} x${item.quantity}`).join('; '),
+      order.items.map(item => item.name + ' x' + item.quantity).join('; '),
       order.subtotal, order.tax, order.total,
     ])
-    const csvRows: (string | number)[][] = [headers, ...rows]\n    const csv = csvRows.map(row => row.map(value => cell(value)).join(',')).join('\\r\\n')
-    const blob = new Blob(['\\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+    const csv = [headers, ...rows].map(row => row.map(value => cell(value)).join(',')).join('\r\n')
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `mrk-biryani-sales-${reportRange.toLowerCase().replace(/\\s+/g, '-')}-${todayKey()}.csv`
+    link.download = 'mrk-biryani-sales-' + reportRange.toLowerCase().replace(/\s+/g, '-') + '-' + todayKey() + '.csv'
     document.body.appendChild(link)
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
-    notify(`Exported ${reportOrders.length} orders to CSV`)
+    notify('Exported ' + reportOrders.length + ' orders to CSV')
   }
   function openNewMenuItem(item?: MenuItem) {
     setEditing(item ?? null); setDraftName(item?.name ?? ''); setDraftCategory(item?.category ?? 'Biryani'); setDraftPrice(String(item?.price ?? 220)); setDraftTag(item?.tag ?? ''); setMenuModal(true)
