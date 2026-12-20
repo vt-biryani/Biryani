@@ -184,7 +184,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
       order.items.map(item => `${item.name} x${item.quantity}`).join('; '),
       order.subtotal, order.tax, order.total,
     ])
-    const csv = [headers, ...rows].map(row => row.map(value => cell(value)).join(',')).join('\\r\\n')
+    const csvRows: (string | number)[][] = [headers, ...rows]\n    const csv = csvRows.map(row => row.map(value => cell(value)).join(',')).join('\\r\\n')
     const blob = new Blob(['\\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
