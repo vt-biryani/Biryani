@@ -207,11 +207,19 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     notify(unmappedItems.length ? `Order created. Recipe not set for: ${unmappedItems.join(', ')}; those items did not deduct stock.` : `Order ${order.id} created and stock deducted`)
   }
   function updateOrderStatus(id: string, status: Order['status']) {
-    setOrders(current => current.map(order => order.id === id ? { ...order, status } : order))
-    if (status === 'Completed') {
-      const order = orders.find(item => item.id === id)
-      if (order?.type === 'Dine in') setTables(current => current.map(t => t.id === order.table ? { ...t, status: 'Available' } : t))
-    }
+    setOrders(current => {
+      const target = current.find(order => order.id === id)
+      const updated = current.map(order => order.id === id ? { ...order, status } : order)
+      if (target?.type === 'Dine in') {
+        const tableStillActive = updated.some(order =>
+          order.type === 'Dine in' && order.table === target.table && order.status !== 'Completed'
+        )
+        setTables(currentTables => currentTables.map(row =>
+          row.id === target.table ? { ...row, status: tableStillActive ? 'Occupied' : 'Available' } : row
+        ))
+      }
+      return updated
+    })
     notify(`Order marked ${status.toLowerCase()}`)
   }
   function exportReportCsv() {
