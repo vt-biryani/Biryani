@@ -31,3 +31,128 @@
 .auth-footer{position:absolute;bottom:18px;color:#aaa39a;font-size:9px}
 .auth-loading{min-height:100vh;display:grid;place-items:center;background:#f8f6f2;color:#8d857a;font-size:12px}
 @media(max-width:480px){.auth-card{padding:30px 23px 24px}.auth-card h1{font-size:24px}}
+
+
+/* MRK Biryani — premium chocolate & royal gold interface */
+:root{
+  --mrk-espresso:#17110d;
+  --mrk-chocolate:#2b1c13;
+  --mrk-brown:#493020;
+  --mrk-gold:#d7a85b;
+  --mrk-gold-light:#f0d49b;
+  --mrk-cream:#faf7f0;
+  --mrk-ink:#30251d;
+  --mrk-muted:#918477;
+}
+body{background:var(--mrk-cream);color:var(--mrk-ink)}
+.app-shell{background:linear-gradient(135deg,#faf8f3 0%,#f4efe5 100%)}
+.sidebar{
+  background:radial-gradient(ellipse at 15% 0%,#49301f 0%,transparent 42%),linear-gradient(180deg,#21160f 0%,#140e0a 100%);
+  border-right:1px solid #60452c;box-shadow:8px 0 30px #25170d12;
+}
+.brand-mark,.auth-brand-mark{
+  background:linear-gradient(145deg,#f1d394 0%,#c18a3e 55%,#8e5b25 100%);
+  color:#24170d;border:1px solid #f7dfaa;
+  box-shadow:0 7px 20px #d7a85b35,inset 0 1px 0 #fff8d5;
+}
+.brand strong{color:#fff8eb;letter-spacing:.25px}
+.brand span{color:#bca88f}
+.side-label{color:#9e8668}
+.nav-item{color:#c0b19e;border:1px solid transparent;transition:all .2s ease}
+.nav-item:hover{background:#ffffff0b;color:#fff4dc;border-color:#d7a85b24;transform:translateX(2px)}
+.nav-item.active{
+  color:#f2d69b;background:linear-gradient(100deg,#8c612d35,#d7a85b12);
+  border-color:#d7a85b45;box-shadow:inset 3px 0 0 #d7a85b,0 5px 16px #0002;
+}
+.nav-count{background:#6b4a27;color:#f7dfb1}
+.profile{border-color:#ffffff20}
+.avatar{background:linear-gradient(145deg,#f3dba9,#bb8745);color:#2c1b0e;box-shadow:0 3px 10px #0003}
+.profile strong{color:#f5ead8}.profile span{color:#b5a38d}
+.logout-button{color:#cdbb9f}
+.topbar{background:#fffdf9eF;border-bottom:1px solid #e9dfcf;backdrop-filter:blur(14px);box-shadow:0 3px 15px #38261508}
+.breadcrumb strong{color:#6b4525}
+.open-pill{border-color:#e1eadc;background:#f7fbf4}
+.page-content{padding-top:32px}
+.page-heading h1{color:#2c2017;letter-spacing:-1px}
+.eyebrow{color:#a77b42}
+.outline-button{border-color:#e5d9c7;background:#fffdf9;color:#705638;box-shadow:0 2px 6px #4a2d1208}
+.outline-button:hover{border-color:#c79b59;background:#fff9ec}
+.welcome-strip{
+  position:relative;isolation:isolate;overflow:hidden;
+  background:radial-gradient(circle at 83% 20%,#a77a3d55 0,transparent 27%),linear-gradient(112deg,#21150e 0%,#432b1b 58%,#654323 100%);
+  border:1px solid #8e673a;border-radius:16px;padding:30px 34px;
+  box-shadow:0 14px 32px #38231324,inset 0 1px 0 #ffffff20;
+}
+.welcome-strip:after{content:"";position:absolute;z-index:-1;width:230px;height:230px;right:8%;top:-145px;border:1px solid #e6c17b55;border-radius:50%;box-shadow:0 0 0 22px #e6c17b0c,0 0 0 48px #e6c17b08}
+.welcome-kicker{color:#e8c581}
+.welcome-strip h2{color:#fff8ed;font-size:23px;letter-spacing:-.5px}
+.welcome-strip p{color:#dfcdb5}
+.welcome-art{filter:drop-shadow(0 12px 10px #0006);transform:rotate(-9deg) translateY(-2px);text-shadow:0 8px 20px #0006}
+.stat-card,.content-card,.menu-panel,.order-panel{
+  border:1px solid #eae1d4;border-radius:13px;background:#fffefa;
+  box-shadow:0 4px 16px #4a321609,0 1px 2px #4a321606;
+}
+.stat-card{transition:transform .2s ease,box-shadow .2s ease}
+.stat-card:hover{transform:translateY(-3px);box-shadow:0 12px 25px #4a321614}
+.stat-card>strong{color:#34251a}
+.stat-top{color:#8d7c69}
+.content-card{padding:21px}
+.card-heading h2{color:#34251a}
+.card-heading p{color:#9a8c7d}
+.primary-button,.checkout-button,.auth-submit{
+  background:linear-gradient(135deg,#9a6b31 0%,#c99a50 52%,#a87637 100%);
+  color:#24170d;border:1px solid #d9b36e;
+  box-shadow:0 5px 13px #9a6b3128,inset 0 1px 0 #fff7d9;
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+}
+.primary-button:hover,.checkout-button:hover,.auth-submit:hover{filter:brightness(1.06);transform:translateY(-1px);box-shadow:0 8px 18px #9a6b3138,inset 0 1px 0 #fff7d9}
+.primary-button:active,.checkout-button:active{transform:translateY(0)}
+.category-tab.selected,.filter-tabs button.active{background:#f8eedb;color:#8b5b24;border-color:#dfc18c}
+.food-info b{color:#98652b}
+.menu-card:hover{border-color:#d5b477;box-shadow:0 9px 20px #6e4b2919}
+.food-art{box-shadow:inset 0 1px 5px #fff9}
+.checkout-button{justify-content:center;gap:10px}
+.receipt-print-button{background:#8d612e;border-color:#8d612e}
+.kitchen-ticket,.dining-table{border-radius:12px;box-shadow:0 4px 14px #3823130c}
+.kitchen-ticket{border-top-color:#c79750}
+.kitchen-ticket.ready-ticket{border-top-color:#6792b3}
+.ticket-wait.overdue{background:#fff0e9;color:#a94a30}
+.inventory-alert,.inventory-low{background:#fff1e8;color:#a34f2b}
+.recipe-current{background:#fffaf1;border-color:#eadcc5}
+.toast{background:linear-gradient(110deg,#2b1c13,#493020);border:1px solid #80603b;box-shadow:0 12px 35px #24160d35}
+.modal-backdrop{backdrop-filter:blur(5px);background:#17100bd1}
+.checkout-modal,.receipt-modal{box-shadow:0 24px 80px #1b100b45}
+.modal-icon{background:#f6ead3;color:#95652d}
+.auth-screen{
+  overflow:hidden;
+  background:radial-gradient(ellipse at 18% 18%,#6b4b2c 0%,transparent 34%),radial-gradient(ellipse at 85% 82%,#76512d 0%,transparent 30%),linear-gradient(135deg,#160f0a 0%,#2b1b11 52%,#120c08 100%);
+}
+.auth-screen:before,.auth-screen:after{content:"";position:absolute;border:1px solid #d7a85b35;border-radius:50%;pointer-events:none}
+.auth-screen:before{width:540px;height:540px;right:-180px;top:-250px;box-shadow:0 0 0 35px #d7a85b0a,0 0 0 75px #d7a85b08}
+.auth-screen:after{width:390px;height:390px;left:-180px;bottom:-220px;box-shadow:0 0 0 28px #d7a85b0a,0 0 0 60px #d7a85b07}
+.auth-card{
+  position:relative;z-index:1;width:min(100%,440px);padding:40px 39px 29px;
+  background:linear-gradient(145deg,#fffefa 0%,#f8f2e8 100%);
+  border:1px solid #d8bd8d;border-radius:22px;
+  box-shadow:0 30px 90px #0008,0 0 0 7px #d7a85b12,inset 0 1px 0 #fff;
+}
+.auth-brand-mark{width:58px;height:58px;border-radius:17px;font-size:16px;margin-bottom:29px}
+.auth-eyebrow{color:#95672e;letter-spacing:2px}
+.auth-card h1{color:#2b1d13;font-size:29px;letter-spacing:-1px}
+.auth-subtitle{color:#887966;line-height:1.6}
+.auth-card form label{color:#594633}
+.auth-input{background:#fffefa;border-color:#e6dac7;border-radius:9px}
+.auth-input:focus-within{border-color:#bf914d;box-shadow:0 0 0 3px #c99a501c}
+.auth-submit{height:48px;border-radius:9px;margin-top:14px;font-weight:800;letter-spacing:.2px}
+.auth-footnote{border-color:#e9dfd0;color:#948675}
+.auth-footnote svg{color:#9a743e}
+.auth-footer{color:#d1b991}
+@media(max-width:760px){
+  .sidebar{background:linear-gradient(180deg,#21160f,#140e0a);box-shadow:8px 0 30px #0004}
+  .sidebar.mobile-open{border-right:1px solid #70502f}
+  .page-content{padding-top:21px}
+  .welcome-strip{padding:21px;border-radius:13px}
+  .welcome-strip h2{font-size:18px}
+  .content-card{padding:15px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
