@@ -66,6 +66,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const [draftPrice, setDraftPrice] = useState('220')
   const [draftTag, setDraftTag] = useState('')
   const [reportRange, setReportRange] = useState('Today')
+  const [dashboardRange, setDashboardRange] = useState('7 days')
   const [orderFilter, setOrderFilter] = useState('All')
   const [mobileNav, setMobileNav] = useState(false)
   const [aiInput, setAiInput] = useState('')
@@ -89,6 +90,31 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const reportOrders = reportRange === 'Today' ? todayOrders : reportRange === '7 days' ? orders.filter(o => Date.now() - new Date(o.createdAt).getTime() < 7 * 86400000) : orders
   const reportSales = reportOrders.reduce((sum, order) => sum + order.total, 0)
   const popularItems = menuItems.map(item => ({ ...item, sold: orders.reduce((sum, order) => sum + order.items.filter(line => line.id === item.id).reduce((n, line) => n + line.quantity, 0), 0) })).sort((a, b) => b.sold - a.sold).slice(0, 5)
+  const dashboardOrders = dashboardRange === 'Today' ? todayOrders : dashboardRange === '7 days' ? orders.filter(o => Date.now() - new Date(o.createdAt).getTime() < 7 * 86400000) : orders
+  const dashboardRevenue = dashboardOrders.reduce((sum, order) => sum + order.total, 0)
+  const dashboardUnits = dashboardOrders.reduce((sum, order) => sum + order.items.reduce((n, line) => n + line.quantity, 0), 0)
+  const dashboardItemSales = menuItems.map(item => ({ ...item, sold: dashboardOrders.reduce((sum, order) => sum + order.items.filter(line => line.id === item.id).reduce((n, line) => n + line.quantity, 0), 0), revenue: dashboardOrders.reduce((sum, order) => sum + order.items.filter(line => line.id === item.id).reduce((n, line) => n + line.price * line.quantity, 0), 0) })).filter(item => item.sold > 0).sort((a, b) => b.sold - a.sold)
+  const dashboardCostedOrders = dashboardOrders.map(order => {
+    let ingredientCost = 0
+    let complete = true
+    for (const line of order.items) {
+      const recipe = recipes[line.id] ?? []
+      if (!recipe.length) { complete = false; break }
+      for (const ingredient of recipe) {
+        const stockItem = stock.find(entry => entry.id === ingredient.stockItemId)
+        if (!stockItem) { complete = false; break }
+        ingredientCost += ingredient.quantity * line.quantity * stockItem.costPerUnit
+      }
+      if (!complete) break
+    }
+    return { order, ingredientCost, complete }
+  }).filter(entry => entry.complete)
+  const dashboardCostedRevenue = dashboardCostedOrders.reduce((sum, entry) => sum + entry.order.subtotal, 0)
+  const dashboardIngredientCost = dashboardCostedOrders.reduce((sum, entry) => sum + entry.ingredientCost, 0)
+  const dashboardGrossProfit = dashboardCostedRevenue - dashboardIngredientCost
+  const dashboardMaxItem = Math.max(1, ...dashboardItemSales.map(item => item.sold))
+  const dashboardDays = Array.from({ length: 7 }, (_, i) => { const day = new Date(); day.setDate(day.getDate() - (6 - i)); const key = day.toLocaleDateString('en-CA'); const amount = orders.filter(o => o.createdAt.slice(0, 10) === key).reduce((sum, o) => sum + o.total, 0); return { key, label: day.toLocaleDateString('en-IN', { weekday: 'short' }), amount } })
+  const dashboardMaxDay = Math.max(1, ...dashboardDays.map(day => day.amount))
 
   const lowStockItems = stock.filter(item => item.quantity <= item.minimum)
   const stockValue = stock.reduce((sum, item) => sum + item.quantity * item.costPerUnit, 0)
@@ -232,6 +258,22 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
           <div className="dashboard-columns"><section className="content-card"><div className="card-heading"><div><h2>Recent orders</h2><p>Your latest order activity</p></div><button className="text-action" onClick={() => setActiveNav('Orders')}>View all <span>→</span></button></div>{orders.length ? <div className="recent-list">{orders.slice(0, 5).map(order => <div className="recent-row" key={order.id}><div className="recent-order-icon"><ShoppingBag size={16}/></div><div className="recent-main"><strong>{order.id}</strong><span>{order.items.reduce((n, i) => n + i.quantity, 0)} items · {order.type === 'Dine in' ? order.table : 'Takeaway'}</span></div><div className="recent-end"><strong>{money(order.total)}</strong><Status status={order.status}/></div></div>)}</div> : <Empty icon={<ShoppingBag size={22}/>} title="No orders yet" text="Create your first order from Point of sale." action="Start an order" onClick={() => setActiveNav('Point of sale')}/>}</section>
           <section className="content-card"><div className="card-heading"><div><h2>Quick actions</h2><p>Common tasks, one click away</p></div></div><div className="quick-actions"><button onClick={() => setActiveNav('Point of sale')}><span className="quick-icon orange"><ShoppingCart size={18}/></span><span><b>New order</b><small>Start billing a guest</small></span><b>→</b></button><button onClick={() => openNewMenuItem()}><span className="quick-icon green"><Plus size={18}/></span><span><b>Add menu item</b><small>Create a new dish</small></span><b>→</b></button><button onClick={() => setActiveNav('Kitchen display')}><span className="quick-icon purple"><ChefHat size={18}/></span><span><b>Kitchen queue</b><small>Check pending dishes</small></span><b>→</b></button><button onClick={() => setActiveNav('Reports')}><span className="quick-icon blue"><BarChart3 size={18}/></span><span><b>View reports</b><small>Review sales activity</small></span><b>→</b></button></div></section></div>
           <section className="content-card popular-card"><div className="card-heading"><div><h2>Popular menu items</h2><p>Based on orders recorded in this workspace</p></div><button className="text-action" onClick={() => setActiveNav('Menu management')}>Manage menu →</button></div><div className="popular-grid">{popularItems.map((item, index) => <div className="popular-item" key={item.id}><span className="popular-rank">0{index + 1}</span><div><b>{item.name}</b><small>{item.category}</small></div><strong>{item.sold} sold</strong></div>)}</div></section>
+          <section className="content-card smart-business-card">
+            <div className="card-heading"><div><h2>Smart business insights</h2><p>Sales performance, menu trends and ingredient costing</p></div><select className="report-select" value={dashboardRange} onChange={e => setDashboardRange(e.target.value)}><option>Today</option><option>7 days</option><option>All time</option></select></div>
+            <div className="smart-kpis">
+              <div><span>Revenue · {dashboardRange}</span><b>{money(dashboardRevenue)}</b><small>{dashboardOrders.length} orders · {dashboardUnits} items sold</small></div>
+              <div><span>Average order value</span><b>{money(dashboardOrders.length ? dashboardRevenue / dashboardOrders.length : 0)}</b><small>Average bill size</small></div>
+              <div><span>Estimated gross profit</span><b>{money(dashboardGrossProfit)}</b><small>{dashboardCostedOrders.length} fully costed orders · before overheads</small></div>
+            </div>
+            <div className="smart-columns">
+              <div className="smart-panel"><h3><TrendingUp size={15}/> Sales · last 7 days</h3><div className="smart-sales-chart">{dashboardDays.map(day => <div className="smart-day" key={day.key}><div className="smart-bar-track"><div className="smart-bar-fill" style={{height: day.amount ? `${Math.max(5, day.amount / dashboardMaxDay * 100)}%` : '3px'}} title={money(day.amount)}/></div><span>{day.label}</span><small>{day.amount ? money(day.amount) : '—'}</small></div>)}</div></div>
+              <div className="smart-panel"><h3><Sparkles size={15}/> Menu performance</h3>{dashboardItemSales.length ? dashboardItemSales.slice(0,5).map((item,index) => <div className="smart-menu-row" key={item.id}><span className="smart-menu-rank">{index+1}</span><div><b>{item.name}</b><small>{item.sold} sold</small></div><strong>{money(item.revenue)}</strong></div>) : <p className="smart-empty">Sales insights will appear after your first orders.</p>}</div>
+            </div>
+            <div className="smart-bottom-grid">
+              <div className="smart-alert-panel"><div className="smart-panel-heading"><h3><Package size={15}/> Inventory watch</h3><button className="text-action" onClick={() => setActiveNav('Inventory')}>Manage →</button></div>{lowStockItems.length ? lowStockItems.slice(0,5).map(item => <div className="smart-stock-row" key={item.id}><span><b>{item.name}</b><small>{item.quantity} {item.unit} left · minimum {item.minimum}</small></span><em>Low stock</em></div>) : <p className="smart-empty">No low-stock alerts. Add stock levels to enable monitoring.</p>}</div>
+              <div className="smart-profit-panel"><h3><IndianRupee size={15}/> Cost & profit snapshot</h3><div><span>Ingredient cost (costed orders)</span><b>{money(dashboardIngredientCost)}</b></div><div><span>Revenue from costed orders</span><b>{money(dashboardCostedRevenue)}</b></div><div className="smart-profit-total"><span>Estimated gross profit</span><strong>{money(dashboardGrossProfit)}</strong></div><p>Estimate uses current recipe quantities and ingredient costs. Only orders with complete recipe mappings are included; rent, salaries and other overheads are not included.</p></div>
+            </div>
+          </section>
         </div>}
 
         {activeNav === 'AI food assistant' && <div className="ai-assistant-layout"><section className="ai-hero"><div className="ai-orb"><Sparkles size={30}/></div><div><span className="ai-kicker">MRK SMART DINING</span><h2>Meet your personal food guide.</h2><p>Ask in your own words. Find dishes by taste, budget, mood or dietary preference.</p></div><div className="ai-hero-food">🍛</div></section><div className="ai-chat-card"><div className="ai-chat-head"><div className="ai-avatar"><Sparkles size={18}/></div><div><b>MRK Food Assistant</b><span><i/> Ready to recommend</span></div><span className="ai-demo-tag">FREE MENU GUIDE</span></div><div className="ai-messages">{aiChat.map((msg, index) => <div className={msg.role === 'customer' ? 'ai-message customer' : 'ai-message assistant'} key={index}><div className="ai-bubble">{msg.text}</div>{msg.picks && msg.picks.length > 0 && <div className="ai-picks">{msg.picks.map(item => <article className="ai-pick" key={item.id}><div className="ai-pick-emoji">{item.category === 'Biryani' ? '🍛' : item.category === 'Starters' ? '🍗' : item.category === 'Desserts' ? '🍮' : '🥤'}</div><div><b>{item.name}</b><span>{item.category} · {money(item.price)}</span></div><button onClick={() => addAiPick(item)}><Plus size={14}/> Add</button></article>)}</div>}</div>)}</div><div className="ai-suggestions"><span>Try asking:</span>{['Spicy chicken under ₹250','Veg option under ₹200','Something sweet','Best family meal'].map(s => <button key={s} onClick={() => askFoodAssistant(s)}>{s}</button>)}</div><form className="ai-composer" onSubmit={e => { e.preventDefault(); askFoodAssistant(aiInput) }}><input value={aiInput} onChange={e => setAiInput(e.target.value)} placeholder="Tell me what you feel like eating..." aria-label="Ask the food assistant"/><button type="submit" disabled={!aiInput.trim() || aiLoading}>{aiLoading ? "Thinking…" : <><Send size={17}/> Send</>}</button></form><p className="ai-disclaimer">Free menu-based suggestions use your currently available dishes and prices. No paid AI API is used.</p></div><aside className="ai-side-card"><span className="ai-side-icon"><Heart size={18}/></span><h3>Great recommendations start with you.</h3><p>The assistant can narrow down dishes using:</p><ul><li>Budget and price range</li><li>Veg or non-veg preference</li><li>Spice cravings and food mood</li><li>Available dishes and current prices</li></ul><button onClick={() => { setAiChat([{ role: 'assistant', text: 'Namaste! 👋 I’m your MRK food guide. Tell me your budget, spice preference, veg/non-veg choice or mood — I’ll suggest something delicious from our menu.' }]) }}>Start a fresh chat</button></aside></div>}
