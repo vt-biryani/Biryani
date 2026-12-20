@@ -26,7 +26,7 @@ const menuItems: MenuItem[] = [
 const categories = ['All items', 'Biryani', 'Starters', 'Breads', 'Desserts', 'Beverages']
 const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(value)
 
-export default function App() {
+export default function App({ onSignOut }: { onSignOut: () => void }) {
   const [activeNav, setActiveNav] = useState('Point of sale')
   const [category, setCategory] = useState('All items')
   const [search, setSearch] = useState('')
@@ -98,7 +98,7 @@ export default function App() {
           <div className="profile">
             <div className="avatar">A</div>
             <div><strong>Admin</strong><span>Store manager</span></div>
-            <LogOut size={17} className="logout" />
+            <button className="logout-button" onClick={onSignOut} aria-label="Sign out"><LogOut size={17} className="logout" /></button>
           </div>
         </div>
       </aside>
