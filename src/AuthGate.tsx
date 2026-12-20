@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { LockKeyhole, Mail, ShieldCheck } from 'lucide-react'
 import App from './App'
-import { supabase } from './lib/supabase'
+import { supabase, supabaseConfigured } from './lib/supabase'
 
 export default function AuthGate() {
   const [session, setSession] = useState<Session | null>(null)
@@ -13,11 +13,11 @@ export default function AuthGate() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    supabase!.auth.getSession().then(({ data }) => {
       setSession(data.session)
       setChecking(false)
     })
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase!.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
       setChecking(false)
     })
@@ -28,16 +28,16 @@ export default function AuthGate() {
     event.preventDefault()
     setError('')
     setBusy(true)
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    const { error: signInError } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
     if (signInError) setError(signInError.message)
     setBusy(false)
   }
 
   async function signOut() {
-    await supabase.auth.signOut()
+    await supabase!.auth.signOut()
   }
 
-  if (checking) return <div className="auth-loading">Opening MRK Biryani POS…</div>
+  if (!supabaseConfigured || !supabase) return <div className="auth-loading">Supabase setup is missing. Check the Vercel environment variables and redeploy.</div>\n  if (checking) return <div className="auth-loading">Opening MRK Biryani POS…</div>
   if (session) return <App onSignOut={signOut} />
 
   return (
