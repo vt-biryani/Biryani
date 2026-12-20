@@ -70,7 +70,6 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const todaySales = todayOrders.reduce((sum, order) => sum + order.total, 0)
   const todayItems = todayOrders.reduce((sum, order) => sum + order.items.reduce((n, item) => n + item.quantity, 0), 0)
   const pendingOrders = orders.filter(order => order.status !== 'Completed')
-  const completedOrders = orders.filter(order => order.status === 'Completed')
   const reportOrders = reportRange === 'Today' ? todayOrders : reportRange === '7 days' ? orders.filter(o => Date.now() - new Date(o.createdAt).getTime() < 7 * 86400000) : orders
   const reportSales = reportOrders.reduce((sum, order) => sum + order.total, 0)
   const popularItems = menuItems.map(item => ({ ...item, sold: orders.reduce((sum, order) => sum + order.items.filter(line => line.id === item.id).reduce((n, line) => n + line.quantity, 0), 0) })).sort((a, b) => b.sold - a.sold).slice(0, 5)
