@@ -30,3 +30,15 @@
 .ai-composer{display:flex;gap:8px;padding:13px 15px;border-top:1px solid #f0eeeb}.ai-composer input{flex:1;min-width:0;border:1px solid #e9e5df;border-radius:8px;padding:11px 12px;font-size:10px;outline:none}.ai-composer input:focus{border-color:#df9668}.ai-composer button{display:flex;align-items:center;gap:6px;border:0;border-radius:8px;background:#bd6534;color:#fff;padding:0 14px;font-size:9px;font-weight:800}.ai-composer button:disabled{opacity:.45}.ai-disclaimer{padding:0 15px 13px;margin:0;color:#a49d93;font-size:8px;line-height:1.5}
 .ai-side-card{padding:20px}.ai-side-icon{display:grid;place-items:center;width:35px;height:35px;border-radius:10px;background:#fff0e5;color:#d9773e}.ai-side-card h3{font:800 13px Manrope;color:#3d362f;margin:13px 0 7px}.ai-side-card p,.ai-side-card li{font-size:9px;line-height:1.7;color:#8f887e}.ai-side-card ul{padding-left:17px;margin:10px 0 17px}.ai-side-card button{width:100%;border:1px solid #e9d2c1;background:#fff8f2;color:#c36c3b;border-radius:7px;padding:10px;font-size:9px;font-weight:800}
 @media(max-width:760px){.ai-assistant-layout{grid-template-columns:1fr}.ai-hero{grid-column:auto;padding:18px}.ai-hero h2{font-size:16px}.ai-hero-food{font-size:43px}.ai-side-card{order:2}.ai-message{max-width:96%}.ai-suggestions{align-items:flex-start}.ai-suggestions>span{width:100%}}
+
+/* Kitchen display refinements */
+.kitchen-summary-stats{display:flex;align-items:center;gap:16px;color:#8f887f;font-size:9px;flex-wrap:wrap}
+.kitchen-summary-stats span{display:flex;align-items:center;gap:5px}
+.kitchen-dot{height:7px;width:7px;border-radius:50%;display:inline-block}
+.preparing-dot{background:#e88a4e}.ready-dot{background:#5b91c9}
+.kitchen-ticket{box-shadow:0 3px 12px #30251a08;transition:transform .18s,box-shadow .18s}
+.kitchen-ticket:hover{transform:translateY(-2px);box-shadow:0 8px 22px #30251a12}
+.kitchen-ticket.ready-ticket{border-top-color:#5b91c9}
+.ticket-wait{display:flex;align-items:center;gap:6px;margin-top:9px;padding:7px 9px;border-radius:6px;background:#f7f6f3;color:#827b72;font-size:9px}
+.ticket-wait.overdue{background:#fff0eb;color:#bd4d32;font-weight:700}
+@media(max-width:760px){.kitchen-summary-stats{gap:9px}}
