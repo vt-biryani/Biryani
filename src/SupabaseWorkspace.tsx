@@ -29,8 +29,10 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
     try {
       const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
       if (AudioContextClass) { alertAudioRef.current = new AudioContextClass(); await alertAudioRef.current.resume() }
-      if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission()
-      setAlertsEnabled(true); setAlertMessage('Order alerts enabled on this device.')
+      let permission: NotificationPermission | 'unsupported' = 'unsupported'
+      if ('Notification' in window) { permission = Notification.permission; if (permission === 'default') permission = await Notification.requestPermission() }
+      setAlertsEnabled(true)
+      setAlertMessage(permission === 'granted' ? 'Sound and browser notifications enabled.' : 'Sound enabled. Allow browser notifications in site settings for pop-up alerts.')
     } catch { setAlertMessage('Could not enable alerts. Please check browser settings.') }
   }
   useEffect(() => {
