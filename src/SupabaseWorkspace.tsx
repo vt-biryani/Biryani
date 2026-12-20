@@ -127,7 +127,7 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
         applyWorkspace(incoming)
         remoteUpdate = false
         if (newQrOrders.length) {
-          window.dispatchEvent(new Event('mrk-workspace-orders-updated'))
+          window.dispatchEvent(new CustomEvent('mrk-workspace-orders-updated', { detail: newQrOrders }))
         } else {
           window.location.reload()
         }
