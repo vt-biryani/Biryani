@@ -171,6 +171,31 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     }
     notify(`Order marked ${status.toLowerCase()}`)
   }
+  function exportReportCsv() {
+    const headers = ['Order ID', 'Date & time', 'Order type', 'Table', 'Payment', 'Status', 'Items', 'Subtotal (INR)', 'Tax (INR)', 'Total (INR)']
+    const cell = (value: string | number) => {
+      let text = String(value)
+      if (/^[=+@-]/.test(text)) text = "'" + text
+      return '"' + text.replace(/"/g, '""') + '"'
+    }
+    const rows = reportOrders.map(order => [
+      order.id, new Date(order.createdAt).toLocaleString('en-IN'), order.type,
+      order.table, order.payment, order.status,
+      order.items.map(item => `${item.name} x${item.quantity}`).join('; '),
+      order.subtotal, order.tax, order.total,
+    ])
+    const csv = [headers, ...rows].map(row => row.map(value => cell(value)).join(',')).join('\\r\\n')
+    const blob = new Blob(['\\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `mrk-biryani-sales-${reportRange.toLowerCase().replace(/\\s+/g, '-')}-${todayKey()}.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    notify(`Exported ${reportOrders.length} orders to CSV`)
+  }
   function openNewMenuItem(item?: MenuItem) {
     setEditing(item ?? null); setDraftName(item?.name ?? ''); setDraftCategory(item?.category ?? 'Biryani'); setDraftPrice(String(item?.price ?? 220)); setDraftTag(item?.tag ?? ''); setMenuModal(true)
   }
@@ -329,7 +354,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
 
         {activeNav === 'Customers' && <section className="content-card"><div className="card-heading"><div><h2>Guest activity</h2><p>Customer profiles can be added when customer details are collected at checkout.</p></div><span className="coming-chip">BASIC CRM</span></div><div className="customer-summary"><div><span>Recorded orders</span><b>{orders.length}</b></div><div><span>Average order value</span><b>{money(orders.length ? orders.reduce((s, o) => s + o.total, 0) / orders.length : 0)}</b></div><div><span>Repeat order data</span><b>Not collected</b></div></div><div className="info-note"><CircleAlert size={17}/> Guest names and phone numbers are not collected yet. This avoids storing personal information without a clear business need. Customer profiles can be enabled as a later step.</div></section>}
 
-        {activeNav === 'Reports' && <div className="reports-view"><section className="content-card"><div className="card-heading"><div><h2>Sales overview</h2><p>Revenue from orders recorded in this workspace</p></div><select className="report-select" value={reportRange} onChange={e => setReportRange(e.target.value)}><option>Today</option><option>7 days</option><option>All time</option></select></div><div className="report-kpis"><div><span>Total revenue</span><b>{money(reportSales)}</b></div><div><span>Orders</span><b>{reportOrders.length}</b></div><div><span>Average ticket</span><b>{money(reportOrders.length ? reportSales / reportOrders.length : 0)}</b></div></div><div className="report-bars">{Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const key = d.toLocaleDateString('en-CA'); const amount = orders.filter(o => o.createdAt.slice(0, 10) === key).reduce((s, o) => s + o.total, 0); const max = Math.max(1, ...Array.from({ length: 7 }, (_, j) => { const x = new Date(); x.setDate(x.getDate() - (6 - j)); return orders.filter(o => o.createdAt.slice(0, 10) === x.toLocaleDateString('en-CA')).reduce((s, o) => s + o.total, 0) })); return <div className="bar-column" key={key}><div className="bar-track"><div className="bar-fill" style={{ height: `${Math.max(4, amount / max * 100)}%` }} title={money(amount)}/></div><span>{d.toLocaleDateString('en-IN', { weekday: 'short' })}</span></div> })}</div></section><section className="content-card"><div className="card-heading"><div><h2>Top selling items</h2><p>Quantity sold across selected history</p></div></div>{popularItems.map(item => <div className="popular-item report-item" key={item.id}><span className="popular-rank">•</span><div><b>{item.name}</b><small>{item.category}</small></div><strong>{item.sold} sold</strong></div>)}</section></div>}
+        {activeNav === 'Reports' && <div className="reports-view"><section className="content-card"><div className="card-heading"><div><h2>Sales overview</h2><p>Revenue from orders recorded in this workspace</p></div><div className="report-actions"><select className="report-select" value={reportRange} onChange={e => setReportRange(e.target.value)}><option>Today</option><option>7 days</option><option>All time</option></select><button className="outline-button" onClick={exportReportCsv}>Export CSV</button></div></div><div className="report-kpis"><div><span>Total revenue</span><b>{money(reportSales)}</b></div><div><span>Orders</span><b>{reportOrders.length}</b></div><div><span>Average ticket</span><b>{money(reportOrders.length ? reportSales / reportOrders.length : 0)}</b></div></div><div className="report-bars">{Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const key = d.toLocaleDateString('en-CA'); const amount = orders.filter(o => o.createdAt.slice(0, 10) === key).reduce((s, o) => s + o.total, 0); const max = Math.max(1, ...Array.from({ length: 7 }, (_, j) => { const x = new Date(); x.setDate(x.getDate() - (6 - j)); return orders.filter(o => o.createdAt.slice(0, 10) === x.toLocaleDateString('en-CA')).reduce((s, o) => s + o.total, 0) })); return <div className="bar-column" key={key}><div className="bar-track"><div className="bar-fill" style={{ height: `${Math.max(4, amount / max * 100)}%` }} title={money(amount)}/></div><span>{d.toLocaleDateString('en-IN', { weekday: 'short' })}</span></div> })}</div></section><section className="content-card"><div className="card-heading"><div><h2>Top selling items</h2><p>Quantity sold across selected history</p></div></div>{popularItems.map(item => <div className="popular-item report-item" key={item.id}><span className="popular-rank">•</span><div><b>{item.name}</b><small>{item.category}</small></div><strong>{item.sold} sold</strong></div>)}</section></div>}
       </div>
     </main>
     {notice && <div className="toast"><span>✓</span>{notice}<button onClick={() => setNotice('')}><X size={15}/></button></div>}
