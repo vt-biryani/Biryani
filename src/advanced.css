@@ -91,3 +91,16 @@
 .inventory-note svg{flex-shrink:0}
 @media(max-width:1100px){.inventory-form{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.inventory-kpis{grid-template-columns:1fr}.inventory-form{grid-template-columns:1fr 1fr}.inventory-add-button{grid-column:1/-1}.inventory-list-card{padding:13px}}
+
+
+/* Recipe mapping and automatic inventory consumption */
+.recipe-builder{display:grid;gap:13px}
+.recipe-form{display:grid;grid-template-columns:1.2fr 1.2fr .8fr auto;gap:10px;align-items:end}
+.recipe-form .editor-label{margin:0}.recipe-add-button{height:39px;white-space:nowrap}
+.recipe-current{border:1px solid #eee7df;border-radius:8px;padding:12px;background:#fffdfb}
+.recipe-current>strong{display:block;font-size:11px;color:#51483f;margin-bottom:8px}
+.recipe-line{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f0ece7;font-size:10px}
+.recipe-line span{flex:1}.recipe-line b{color:#75695d}.recipe-line button{border:1px solid #eee5dc;background:#fff;border-radius:5px;padding:5px;color:#b65c4c;display:grid;place-items:center}
+.recipe-empty{font-size:10px;color:#93897e;margin:4px 0}
+@media(max-width:900px){.recipe-form{grid-template-columns:1fr 1fr}.recipe-add-button{grid-column:1/-1}}
+@media(max-width:560px){.recipe-form{grid-template-columns:1fr}}
