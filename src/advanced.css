@@ -161,3 +161,7 @@
 .smart-profit-panel>p,.smart-empty{font-size:8px;line-height:1.6;color:#9d9388;margin:10px 0 0}
 @media(max-width:900px){.smart-columns,.smart-bottom-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.smart-kpis{grid-template-columns:1fr}.smart-kpis b{font-size:18px}.smart-business-card{padding:13px}.smart-sales-chart{gap:5px}.smart-day>small{font-size:6px}}
+
+/* Sales report export controls */
+.report-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){.report-actions{width:100%}.report-actions .report-select,.report-actions .outline-button{flex:1}}
