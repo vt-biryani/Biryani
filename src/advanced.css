@@ -129,3 +129,35 @@
 .food-art.food-photo-11{background-position:66.666% 100%}
 .food-art.food-photo-12{background-position:100% 100%}
 .food-art.food-photo small{z-index:1;box-shadow:0 2px 8px #0002}
+
+/* Smart business dashboard */
+.smart-business-card{margin-top:14px;padding:19px}
+.smart-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}
+.smart-kpis>div{padding:14px;border:1px solid #eee9e2;border-radius:9px;background:linear-gradient(145deg,#fff,#fcfaf7);min-width:0}
+.smart-kpis span,.smart-kpis b,.smart-kpis small{display:block}
+.smart-kpis span{font-size:9px;color:#91877b}
+.smart-kpis b{font:800 20px Manrope;color:#453225;margin:7px 0 4px}
+.smart-kpis small{font-size:8px;color:#a0978c;line-height:1.5}
+.smart-columns{display:grid;grid-template-columns:1.1fr .9fr;gap:12px;margin-top:12px}
+.smart-panel,.smart-alert-panel,.smart-profit-panel{border:1px solid #eee9e2;border-radius:9px;padding:14px;background:#fff}
+.smart-panel h3,.smart-alert-panel h3,.smart-profit-panel h3{display:flex;align-items:center;gap:7px;font:800 11px Manrope;color:#4a392c;margin:0 0 13px}
+.smart-panel h3 svg,.smart-alert-panel h3 svg,.smart-profit-panel h3 svg{color:#c87943}
+.smart-sales-chart{height:175px;display:flex;align-items:flex-end;gap:9px;padding-top:10px}
+.smart-day{height:100%;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px}
+.smart-bar-track{height:105px;width:min(100%,30px);display:flex;align-items:flex-end;overflow:hidden;border-radius:5px 5px 2px 2px;background:#f4f0ea}
+.smart-bar-fill{width:100%;min-height:3px;background:linear-gradient(0deg,#a95a2e,#efb477);border-radius:5px 5px 2px 2px}
+.smart-day>span{font-size:8px;color:#8d8378}
+.smart-day>small{font-size:7px;color:#a69c90;white-space:nowrap}
+.smart-menu-row{display:flex;align-items:center;gap:9px;padding:9px 0;border-top:1px solid #f2efea}
+.smart-menu-rank{height:22px;width:22px;display:grid;place-items:center;border-radius:6px;background:#fff2e7;color:#b96a38;font-size:9px;font-weight:800}
+.smart-menu-row>div{flex:1;min-width:0}.smart-menu-row b,.smart-menu-row small{display:block}.smart-menu-row b{font-size:9px;color:#514438;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.smart-menu-row small{font-size:8px;color:#a0978c;margin-top:3px}.smart-menu-row>strong{font-size:9px;color:#5e4a39}
+.smart-bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.smart-panel-heading{display:flex;justify-content:space-between;align-items:center}
+.smart-panel-heading .text-action{font-size:8px}
+.smart-stock-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #f2efea}
+.smart-stock-row b,.smart-stock-row small{display:block}.smart-stock-row b{font-size:9px;color:#514438}.smart-stock-row small{font-size:8px;color:#9c9286;margin-top:3px}
+.smart-stock-row em{font-style:normal;font-size:7px;font-weight:800;color:#b65736;background:#fff0e9;border-radius:20px;padding:5px 7px;white-space:nowrap}
+.smart-profit-panel>div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #f2efea;font-size:9px}.smart-profit-panel>div span{color:#8d8378}.smart-profit-panel>div b{color:#514438}.smart-profit-panel .smart-profit-total{margin-top:3px;padding-top:12px}.smart-profit-total strong{color:#398052;font:800 15px Manrope}
+.smart-profit-panel>p,.smart-empty{font-size:8px;line-height:1.6;color:#9d9388;margin:10px 0 0}
+@media(max-width:900px){.smart-columns,.smart-bottom-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.smart-kpis{grid-template-columns:1fr}.smart-kpis b{font-size:18px}.smart-business-card{padding:13px}.smart-sales-chart{gap:5px}.smart-day>small{font-size:6px}}
