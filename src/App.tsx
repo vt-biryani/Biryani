@@ -97,7 +97,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
       current.orders.push(order)
       grouped.set(phone, current)
     })
-    return [...grouped.values()].map(customer => ({ ...customer, visits: customer.orders.length, spend: customer.orders.reduce((sum, order) => sum + order.total, 0), lastVisit: customer.orders.map(order => order.createdAt).sort().at(-1) ?? '' })).sort((a,b) => b.spend - a.spend)
+    return [...grouped.values()].map(customer => ({ ...customer, visits: customer.orders.length, spend: customer.orders.reduce((sum, order) => sum + order.total, 0), lastVisit: customer.orders.map(order => order.createdAt).sort().slice(-1)[0] ?? '' })).sort((a,b) => b.spend - a.spend)
   }, [orders])
   const todayItems = todayOrders.reduce((sum, order) => sum + order.items.reduce((n, item) => n + item.quantity, 0), 0)
   const pendingOrders = orders.filter(order => order.status !== 'Completed')
