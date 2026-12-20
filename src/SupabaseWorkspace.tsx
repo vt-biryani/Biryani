@@ -23,7 +23,7 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
   const [ready, setReady] = useState(false)
   const [message, setMessage] = useState('')
   const [alertsEnabled, setAlertsEnabled] = useState(false)
-  const [alertMessage, setAlertMessage] = useState('')
+  const [alertMessage, setAlertMessage] = useState(() => typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted' ? 'Browser notifications are already allowed. Activate the order sound for this session.' : '')
   const alertAudioRef = useRef<AudioContext | null>(null)
   const enableAlerts = async () => {
     try {
@@ -32,7 +32,7 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
       let permission: NotificationPermission | 'unsupported' = 'unsupported'
       if ('Notification' in window) { permission = Notification.permission; if (permission === 'default') permission = await Notification.requestPermission() }
       setAlertsEnabled(true)
-      setAlertMessage(permission === 'granted' ? 'Sound and browser notifications enabled.' : 'Sound enabled. Allow browser notifications in site settings for pop-up alerts.')
+      setAlertMessage(permission === 'granted' ? 'Sound enabled for this session. Browser notifications are already allowed.' : permission === 'denied' ? 'Sound enabled for this session. Notifications are blocked; allow them in your browser site settings.' : 'Sound enabled for this session. Browser notifications are not available.')
     } catch { setAlertMessage('Could not enable alerts. Please check browser settings.') }
   }
   useEffect(() => {
@@ -140,5 +140,5 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
   }, [])
 
   if (!ready) return <div className="auth-loading">Connecting MRK Biryani workspace…</div>
-  return <><div style={{ padding: '7px 16px', background: alertsEnabled ? '#eaf8ef' : '#fff7e8', color: alertsEnabled ? '#176534' : '#80520b', fontSize: 13, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><span>{alertMessage || (alertsEnabled ? 'Order alerts are active.' : 'Get an alert sound and browser notification when a QR order arrives.')}</span>{!alertsEnabled && <button onClick={() => { void enableAlerts() }} style={{ border: 0, borderRadius: 7, padding: '6px 11px', background: '#202b25', color: 'white', fontWeight: 700, cursor: 'pointer' }}>Enable Order Alerts</button>}</div>{message && <div role="status" style={{ padding: '8px 16px', background: '#fff4e5', color: '#7a4b00', fontSize: 13 }}>{message}</div>}{children}</>
+  return <><div style={{ padding: '7px 16px', background: alertsEnabled ? '#eaf8ef' : '#fff7e8', color: alertsEnabled ? '#176534' : '#80520b', fontSize: 13, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><span>{alertMessage || (alertsEnabled ? 'Order alerts are active.' : 'Get an alert sound and browser notification when a QR order arrives.')}</span>{!alertsEnabled && <button onClick={() => { void enableAlerts() }} style={{ border: 0, borderRadius: 7, padding: '6px 11px', background: '#202b25', color: 'white', fontWeight: 700, cursor: 'pointer' }}>{'Notification' in window && Notification.permission === 'granted' ? 'Activate Order Sound' : 'Enable Order Alerts'}</button>}</div>{message && <div role="status" style={{ padding: '8px 16px', background: '#fff4e5', color: '#7a4b00', fontSize: 13 }}>{message}</div>}{children}</>
 }
