@@ -4,7 +4,7 @@ import {
   Activity, BarChart3, Bell, ChefHat, ChevronDown, CircleHelp, Clock3, CreditCard,
   LayoutDashboard, LogOut, Menu as MenuIcon, Minus, Plus, Search, Settings,
   ShoppingBag, ShoppingCart, Soup, Table2, Trash2, Users, Wallet, X, Pencil,
-  Check, IndianRupee, TrendingUp, Package, CalendarDays, Printer, Download,
+  Check, IndianRupee, TrendingUp, Package,
   CircleCheck, CircleAlert, Utensils, RefreshCw
 } from 'lucide-react'
 
