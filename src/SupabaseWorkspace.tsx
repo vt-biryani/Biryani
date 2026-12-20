@@ -22,12 +22,38 @@ function applyWorkspace(state: Partial<WorkspaceState>) {
 export default function SupabaseWorkspace({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [message, setMessage] = useState('')
+  const [alertsEnabled, setAlertsEnabled] = useState(false)
+  const [alertMessage, setAlertMessage] = useState('')
   useEffect(() => {
     const client = supabase
     if (!client) { setMessage('Supabase is not configured.'); setReady(true); return }
     let active = true
     let remoteUpdate = false
     let saveTimer: number | undefined
+    let alertAudio: AudioContext | null = null
+    const enableAlerts = async () => {
+      try {
+        const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        if (AudioContextClass) { alertAudio = new AudioContextClass(); await alertAudio.resume() }
+        if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission()
+        setAlertsEnabled(true)
+        setAlertMessage('Order alerts enabled on this device.')
+      } catch { setAlertMessage('Could not enable alerts. Please check browser settings.') }
+    }
+    const playOrderAlert = () => {
+      if (!alertAudio || alertAudio.state !== 'running') return
+      const now = alertAudio.currentTime
+      ;[0, 0.22, 0.44].forEach((offset, index) => {
+        const oscillator = alertAudio!.createOscillator()
+        const gain = alertAudio!.createGain()
+        oscillator.type = 'sine'; oscillator.frequency.value = index === 1 ? 1046 : 880
+        gain.gain.setValueAtTime(0.0001, now + offset)
+        gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.025)
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.18)
+        oscillator.connect(gain); gain.connect(alertAudio!.destination)
+        oscillator.start(now + offset); oscillator.stop(now + offset + 0.19)
+      })
+    }
     const storage = Storage.prototype
     const originalSetItem = storage.setItem
 
@@ -82,10 +108,24 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
         if (!active || row?.updated_by === authData.user?.id) return
         const current = readWorkspace()
         if (JSON.stringify(current) === JSON.stringify(incoming)) return
+        const previousOrders = Array.isArray(current['mrk-orders']) ? current['mrk-orders'] as Array<{ id?: string }> : []
+        const incomingOrders = Array.isArray(incoming['mrk-orders']) ? incoming['mrk-orders'] as Array<{ id?: string; table?: string }> : []
+        const knownIds = new Set(previousOrders.map(order => order.id))
+        const newQrOrders = incomingOrders.filter(order => order.id?.startsWith('QR-') && !knownIds.has(order.id))
+        if (newQrOrders.length) {
+          playOrderAlert()
+          if ('Notification' in window && Notification.permission === 'granted') {
+            newQrOrders.forEach(order => new Notification('New MRK Biryani order!', {
+              body: order.id + ' · ' + (order.table || 'Table') + ' · QR menu order received',
+              tag: order.id || 'mrk-qr-order', icon: '/favicon.ico'
+            }))
+          }
+        }
         remoteUpdate = true
         applyWorkspace(incoming)
         remoteUpdate = false
-        window.location.reload()
+        if (newQrOrders.length) window.setTimeout(() => { if (active) window.location.reload() }, 1200)
+        else window.location.reload()
       }).subscribe()
 
     void initialise()
@@ -98,5 +138,5 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
   }, [])
 
   if (!ready) return <div className="auth-loading">Connecting MRK Biryani workspace…</div>
-  return <>{message && <div role="status" style={{ padding: '8px 16px', background: '#fff4e5', color: '#7a4b00', fontSize: 13 }}>{message}</div>}{children}</>
+  return <><div style={{ padding: '7px 16px', background: alertsEnabled ? '#eaf8ef' : '#fff7e8', color: alertsEnabled ? '#176534' : '#80520b', fontSize: 13, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><span>{alertMessage || (alertsEnabled ? 'Order alerts are active.' : 'Get an alert sound and browser notification when a QR order arrives.')}</span>{!alertsEnabled && <button onClick={() => { void enableAlerts() }} style={{ border: 0, borderRadius: 7, padding: '6px 11px', background: '#202b25', color: 'white', fontWeight: 700, cursor: 'pointer' }}>Enable Order Alerts</button>}</div>{message && <div role="status" style={{ padding: '8px 16px', background: '#fff4e5', color: '#7a4b00', fontSize: 13 }}>{message}</div>}{children}</>
 }
