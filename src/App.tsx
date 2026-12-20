@@ -85,10 +85,6 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const filtered = useMemo(() => menuItems.filter(item => item.available && (category === 'All items' || item.category === category) && item.name.toLowerCase().includes(search.toLowerCase())), [menuItems, category, search])
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
   const tax = Math.round(subtotal * 0.05)
-  const loyaltyCustomer = customerProfiles.find(customer => customer.phone === checkoutCustomerPhone.replace(/\\D/g, '').slice(-10))
-  const availableLoyaltyPoints = loyaltyCustomer ? Math.max(0, loyaltyCustomer.pointsBalance) : 0
-  const redeemPoints = Math.min(availableLoyaltyPoints, Math.max(0, Math.floor(Number(checkoutRedeemPoints) || 0)))
-  const loyaltyDiscount = Math.min(subtotal + tax, redeemPoints)
   const total = subtotal + tax - loyaltyDiscount
   const todayOrders = orders.filter(order => order.createdAt.slice(0, 10) === todayKey())
   const todaySales = todayOrders.reduce((sum, order) => sum + order.total, 0)
@@ -104,6 +100,10 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     })
     return [...grouped.values()].map(customer => ({ ...customer, visits: customer.orders.length, spend: customer.orders.reduce((sum, order) => sum + order.total, 0), pointsEarned: customer.orders.reduce((sum, order) => sum + (order.loyaltyPointsEarned ?? Math.floor(order.subtotal / 100)), 0), pointsRedeemed: customer.orders.reduce((sum, order) => sum + (order.loyaltyPointsRedeemed ?? 0), 0), pointsBalance: customer.orders.reduce((sum, order) => sum + (order.loyaltyPointsEarned ?? Math.floor(order.subtotal / 100)) - (order.loyaltyPointsRedeemed ?? 0), 0), lastVisit: customer.orders.map(order => order.createdAt).sort().slice(-1)[0] ?? '' })).sort((a,b) => b.spend - a.spend)
   }, [orders])
+  const loyaltyCustomer = customerProfiles.find(customer => customer.phone === checkoutCustomerPhone.replace(/\\D/g, '').slice(-10))
+  const availableLoyaltyPoints = loyaltyCustomer ? Math.max(0, loyaltyCustomer.pointsBalance) : 0
+  const redeemPoints = Math.min(availableLoyaltyPoints, Math.max(0, Math.floor(Number(checkoutRedeemPoints) || 0)))
+  const loyaltyDiscount = Math.min(subtotal + tax, redeemPoints)
   const todayItems = todayOrders.reduce((sum, order) => sum + order.items.reduce((n, item) => n + item.quantity, 0), 0)
   const pendingOrders = orders.filter(order => order.status !== 'Completed')
   const reportOrders = reportRange === 'Today' ? todayOrders : reportRange === '7 days' ? orders.filter(o => Date.now() - new Date(o.createdAt).getTime() < 7 * 86400000) : orders
