@@ -113,7 +113,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
     const vegetarian = /veg|vegetarian|paneer|no chicken|no meat/.test(q)
     const spicy = /spicy|spice|hot|teekha| तीखा/.test(q)
     const sweet = /sweet|dessert|meetha/.test(q)
-    const budgetMatch = q.match(/(?:under|below|within|budget|₹|rs\\.?\\s*)(\\d{2,4})/)
+    const budgetMatch = q.match(/(?:under|below|within|budget|₹|rs\.?\s*)(\d{2,4})/)
     const budget = budgetMatch ? Number(budgetMatch[1]) : null
     let picks = available.filter(item => (!vegetarian || !/chicken|mutton|meat/i.test(item.name)) && (!sweet || item.category === 'Desserts') && (!budget || item.price <= budget))
     if (spicy) picks = picks.filter(item => /biryani|65|tikka/i.test(item.name))
