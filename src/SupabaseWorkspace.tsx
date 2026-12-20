@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { supabase } from './lib/supabase'
 
-const KEYS = ['mrk-menu', 'mrk-orders', 'mrk-tables'] as const
+const KEYS = ['mrk-menu', 'mrk-orders', 'mrk-tables', 'mrk-stock'] as const
 type WorkspaceState = Record<(typeof KEYS)[number], unknown>
 
 function readWorkspace(): WorkspaceState {
