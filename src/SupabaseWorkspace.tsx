@@ -73,9 +73,13 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
     const channel = client.channel('mrk-pos-workspace')
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'pos_workspace_state', filter: 'id=eq.1',
-      }, payload => {
-        const incoming = (payload.new as { state?: Partial<WorkspaceState> } | null)?.state
+      }, async payload => {
+        const row = payload.new as { state?: Partial<WorkspaceState>; updated_by?: string } | null
+        const incoming = row?.state
         if (!incoming || !active) return
+        // Ignore this browser's own database echo; reloading on it can create a refresh loop.
+        const { data: authData } = await client.auth.getUser()
+        if (!active || row?.updated_by === authData.user?.id) return
         const current = readWorkspace()
         if (JSON.stringify(current) === JSON.stringify(incoming)) return
         remoteUpdate = true
