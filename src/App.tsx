@@ -112,7 +112,6 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const dashboardCostedRevenue = dashboardCostedOrders.reduce((sum, entry) => sum + entry.order.subtotal, 0)
   const dashboardIngredientCost = dashboardCostedOrders.reduce((sum, entry) => sum + entry.ingredientCost, 0)
   const dashboardGrossProfit = dashboardCostedRevenue - dashboardIngredientCost
-  const dashboardMaxItem = Math.max(1, ...dashboardItemSales.map(item => item.sold))
   const dashboardDays = Array.from({ length: 7 }, (_, i) => { const day = new Date(); day.setDate(day.getDate() - (6 - i)); const key = day.toLocaleDateString('en-CA'); const amount = orders.filter(o => o.createdAt.slice(0, 10) === key).reduce((sum, o) => sum + o.total, 0); return { key, label: day.toLocaleDateString('en-IN', { weekday: 'short' }), amount } })
   const dashboardMaxDay = Math.max(1, ...dashboardDays.map(day => day.amount))
 
