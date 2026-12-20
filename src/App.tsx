@@ -1,149 +1,161 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  Activity, BarChart3, Bell, ChevronDown, CircleHelp, Clock3, CreditCard,
+  Activity, BarChart3, Bell, ChefHat, ChevronDown, CircleHelp, Clock3, CreditCard,
   LayoutDashboard, LogOut, Menu as MenuIcon, Minus, Plus, Search, Settings,
-  ShoppingBag, ShoppingCart, Soup, Table2, Trash2, Users, Wallet, X,
+  ShoppingBag, ShoppingCart, Soup, Table2, Trash2, Users, Wallet, X, Pencil,
+  Check, IndianRupee, TrendingUp, Package, CalendarDays, Printer, Download,
+  CircleCheck, CircleAlert, Utensils, RefreshCw
 } from 'lucide-react'
 
-type MenuItem = { id: number; name: string; category: string; price: number; tag?: string }
+type MenuItem = { id: number; name: string; category: string; price: number; tag?: string; available: boolean }
 type CartLine = MenuItem & { quantity: number }
+type Order = { id: string; createdAt: string; items: CartLine[]; subtotal: number; tax: number; total: number; type: 'Dine in' | 'Takeaway'; table: string; payment: 'Cash' | 'UPI' | 'Card'; status: 'Preparing' | 'Ready' | 'Completed' }
+type DiningTable = { id: string; seats: number; status: 'Available' | 'Occupied' | 'Reserved' }
 
-const menuItems: MenuItem[] = [
-  { id: 1, name: 'Chicken Dum Biryani', category: 'Biryani', price: 220, tag: 'Popular' },
-  { id: 2, name: 'Chicken Special Biryani', category: 'Biryani', price: 260 },
-  { id: 3, name: 'Mutton Dum Biryani', category: 'Biryani', price: 320, tag: 'Chef pick' },
-  { id: 4, name: 'Veg Dum Biryani', category: 'Biryani', price: 180 },
-  { id: 5, name: 'Chicken 65', category: 'Starters', price: 190 },
-  { id: 6, name: 'Paneer Tikka', category: 'Starters', price: 170 },
-  { id: 7, name: 'Masala Papad', category: 'Starters', price: 60 },
-  { id: 8, name: 'Butter Naan', category: 'Breads', price: 45 },
-  { id: 9, name: 'Gulab Jamun', category: 'Desserts', price: 70 },
-  { id: 10, name: 'Cold Drink', category: 'Beverages', price: 50 },
-  { id: 11, name: 'Sweet Lassi', category: 'Beverages', price: 90 },
-  { id: 12, name: 'Family Pack Biryani', category: 'Biryani', price: 650, tag: 'Family' },
+const seedMenu: MenuItem[] = [
+  { id: 1, name: 'Chicken Dum Biryani', category: 'Biryani', price: 220, tag: 'Popular', available: true },
+  { id: 2, name: 'Chicken Special Biryani', category: 'Biryani', price: 260, available: true },
+  { id: 3, name: 'Mutton Dum Biryani', category: 'Biryani', price: 320, tag: 'Chef pick', available: true },
+  { id: 4, name: 'Veg Dum Biryani', category: 'Biryani', price: 180, available: true },
+  { id: 5, name: 'Chicken 65', category: 'Starters', price: 190, available: true },
+  { id: 6, name: 'Paneer Tikka', category: 'Starters', price: 170, available: true },
+  { id: 7, name: 'Masala Papad', category: 'Starters', price: 60, available: true },
+  { id: 8, name: 'Butter Naan', category: 'Breads', price: 45, available: true },
+  { id: 9, name: 'Gulab Jamun', category: 'Desserts', price: 70, available: true },
+  { id: 10, name: 'Cold Drink', category: 'Beverages', price: 50, available: true },
+  { id: 11, name: 'Sweet Lassi', category: 'Beverages', price: 90, available: true },
+  { id: 12, name: 'Family Pack Biryani', category: 'Biryani', price: 650, tag: 'Family', available: true },
 ]
-
+const seedTables: DiningTable[] = Array.from({ length: 12 }, (_, i) => ({ id: `T-${String(i + 1).padStart(2, '0')}`, seats: i < 4 ? 2 : i < 9 ? 4 : 6, status: 'Available' }))
 const categories = ['All items', 'Biryani', 'Starters', 'Breads', 'Desserts', 'Beverages']
-const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(value)
+const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value)
+const readStore = <T,>(key: string, fallback: T): T => { try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback } catch { return fallback } }
+const todayKey = () => new Date().toLocaleDateString('en-CA')
 
-export default function App({ onSignOut }: { onSignOut: () => void }) {
-  const [activeNav, setActiveNav] = useState('Point of sale')
+export default function App({ onSignOut }: { onSignOut?: () => void }) {
+  const [activeNav, setActiveNav] = useState('Dashboard')
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(() => readStore('mrk-menu', seedMenu))
+  const [orders, setOrders] = useState<Order[]>(() => readStore('mrk-orders', []))
+  const [tables, setTables] = useState<DiningTable[]>(() => readStore('mrk-tables', seedTables))
   const [category, setCategory] = useState('All items')
   const [search, setSearch] = useState('')
   const [orderType, setOrderType] = useState<'Dine in' | 'Takeaway'>('Dine in')
   const [payment, setPayment] = useState<'Cash' | 'UPI' | 'Card'>('UPI')
   const [cart, setCart] = useState<CartLine[]>([])
-  const [table, setTable] = useState('T-04')
+  const [table, setTable] = useState('T-01')
   const [showCheckout, setShowCheckout] = useState(false)
   const [notice, setNotice] = useState('')
+  const [menuModal, setMenuModal] = useState(false)
+  const [editing, setEditing] = useState<MenuItem | null>(null)
+  const [draftName, setDraftName] = useState('')
+  const [draftCategory, setDraftCategory] = useState('Biryani')
+  const [draftPrice, setDraftPrice] = useState('220')
+  const [draftTag, setDraftTag] = useState('')
+  const [reportRange, setReportRange] = useState('Today')
+  const [orderFilter, setOrderFilter] = useState('All')
+  const [mobileNav, setMobileNav] = useState(false)
 
-  const filtered = useMemo(() => menuItems.filter(item =>
-    (category === 'All items' || item.category === category) &&
-    item.name.toLowerCase().includes(search.toLowerCase())
-  ), [category, search])
+  useEffect(() => { localStorage.setItem('mrk-menu', JSON.stringify(menuItems)) }, [menuItems])
+  useEffect(() => { localStorage.setItem('mrk-orders', JSON.stringify(orders)) }, [orders])
+  useEffect(() => { localStorage.setItem('mrk-tables', JSON.stringify(tables)) }, [tables])
 
+  const filtered = useMemo(() => menuItems.filter(item => item.available && (category === 'All items' || item.category === category) && item.name.toLowerCase().includes(search.toLowerCase())), [menuItems, category, search])
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
-  const tax = subtotal * 0.05
+  const tax = Math.round(subtotal * 0.05)
   const total = subtotal + tax
+  const todayOrders = orders.filter(order => order.createdAt.slice(0, 10) === todayKey())
+  const todaySales = todayOrders.reduce((sum, order) => sum + order.total, 0)
+  const todayItems = todayOrders.reduce((sum, order) => sum + order.items.reduce((n, item) => n + item.quantity, 0), 0)
+  const pendingOrders = orders.filter(order => order.status !== 'Completed')
+  const completedOrders = orders.filter(order => order.status === 'Completed')
+  const reportOrders = reportRange === 'Today' ? todayOrders : reportRange === '7 days' ? orders.filter(o => Date.now() - new Date(o.createdAt).getTime() < 7 * 86400000) : orders
+  const reportSales = reportOrders.reduce((sum, order) => sum + order.total, 0)
+  const popularItems = menuItems.map(item => ({ ...item, sold: orders.reduce((sum, order) => sum + order.items.filter(line => line.id === item.id).reduce((n, line) => n + line.quantity, 0), 0) })).sort((a, b) => b.sold - a.sold).slice(0, 5)
 
+  function notify(message: string) { setNotice(message); window.setTimeout(() => setNotice(''), 3500) }
   function addItem(item: MenuItem) {
-    setCart(current => {
-      const found = current.find(line => line.id === item.id)
-      return found
-        ? current.map(line => line.id === item.id ? { ...line, quantity: line.quantity + 1 } : line)
-        : [...current, { ...item, quantity: 1 }]
-    })
+    setCart(current => { const found = current.find(line => line.id === item.id); return found ? current.map(line => line.id === item.id ? { ...line, quantity: line.quantity + 1 } : line) : [...current, { ...item, quantity: 1 }] })
   }
-
-  function changeQuantity(id: number, amount: number) {
-    setCart(current => current.map(line => line.id === id ? { ...line, quantity: line.quantity + amount } : line).filter(line => line.quantity > 0))
-  }
-
+  function changeQuantity(id: number, amount: number) { setCart(current => current.map(line => line.id === id ? { ...line, quantity: line.quantity + amount } : line).filter(line => line.quantity > 0)) }
   function finishOrder() {
     if (!cart.length) return
-    setNotice('Demo order created. Connect Supabase to save real orders and payments.')
-    setCart([])
-    setShowCheckout(false)
-    window.setTimeout(() => setNotice(''), 5000)
+    const order: Order = { id: `MRK-${Date.now().toString().slice(-6)}`, createdAt: new Date().toISOString(), items: cart, subtotal, tax, total, type: orderType, table: orderType === 'Dine in' ? table : 'Takeaway', payment, status: 'Preparing' }
+    setOrders(current => [order, ...current])
+    if (orderType === 'Dine in') setTables(current => current.map(t => t.id === table ? { ...t, status: 'Occupied' } : t))
+    setCart([]); setShowCheckout(false); setActiveNav('Orders'); notify(`Order ${order.id} created successfully`)
   }
+  function updateOrderStatus(id: string, status: Order['status']) {
+    setOrders(current => current.map(order => order.id === id ? { ...order, status } : order))
+    if (status === 'Completed') {
+      const order = orders.find(item => item.id === id)
+      if (order?.type === 'Dine in') setTables(current => current.map(t => t.id === order.table ? { ...t, status: 'Available' } : t))
+    }
+    notify(`Order marked ${status.toLowerCase()}`)
+  }
+  function openNewMenuItem(item?: MenuItem) {
+    setEditing(item ?? null); setDraftName(item?.name ?? ''); setDraftCategory(item?.category ?? 'Biryani'); setDraftPrice(String(item?.price ?? 220)); setDraftTag(item?.tag ?? ''); setMenuModal(true)
+  }
+  function saveMenuItem() {
+    const price = Number(draftPrice)
+    if (!draftName.trim() || !Number.isFinite(price) || price <= 0) return
+    if (editing) setMenuItems(current => current.map(item => item.id === editing.id ? { ...item, name: draftName.trim(), category: draftCategory, price, tag: draftTag.trim() || undefined } : item))
+    else setMenuItems(current => [...current, { id: Math.max(0, ...current.map(item => item.id)) + 1, name: draftName.trim(), category: draftCategory, price, tag: draftTag.trim() || undefined, available: true }])
+    setMenuModal(false); notify(editing ? 'Menu item updated' : 'Menu item added')
+  }
+  function deleteMenuItem(id: number) { if (window.confirm('Remove this item from the menu?')) setMenuItems(current => current.filter(item => item.id !== id)) }
+  const nav = [
+    { label: 'Dashboard', icon: LayoutDashboard }, { label: 'Point of sale', icon: ShoppingCart }, { label: 'Orders', icon: ShoppingBag },
+    { label: 'Tables', icon: Table2 }, { label: 'Kitchen display', icon: Soup }, { label: 'Menu management', icon: MenuIcon },
+    { label: 'Customers', icon: Users }, { label: 'Reports', icon: BarChart3 },
+  ]
+  const pageCopy: Record<string, string> = { Dashboard: 'Your restaurant at a glance. Track sales, orders and service in real time.', 'Point of sale': 'Build an order, choose a table and collect payment at the counter.', Orders: 'Track every order from preparation to completion.', Tables: 'Manage seating, occupancy and table availability.', 'Kitchen display': 'A live queue for the kitchen team.', 'Menu management': 'Manage dishes, categories, pricing and availability.', Customers: 'A quick view of guest activity from recorded orders.', Reports: 'Review sales performance and popular menu items.' }
 
-  return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">MRK</div>
-          <div><strong>MRK Biryani</strong><span>Restaurant workspace</span></div>
-        </div>
-        <div className="side-label">WORKSPACE</div>
-        <nav className="nav-list">
-          {[
-            { label: 'Point of sale', icon: ShoppingCart },
-            { label: 'Dashboard', icon: LayoutDashboard },
-            { label: 'Orders', icon: ShoppingBag },
-            { label: 'Tables', icon: Table2 },
-            { label: 'Kitchen display', icon: Soup },
-            { label: 'Menu management', icon: MenuIcon },
-            { label: 'Customers', icon: Users },
-            { label: 'Reports', icon: BarChart3 },
-          ].map(({ label, icon: Icon }) => (
-            <button className={activeNav === label ? 'nav-item active' : 'nav-item'} key={label} onClick={() => setActiveNav(label)}>
-              <Icon size={18} strokeWidth={1.8} /> <span>{label}</span>
-              {label === 'Orders' && <i className="nav-count">4</i>}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <button className="nav-item"><Settings size={18} /> <span>Settings</span></button>
-          <button className="nav-item"><CircleHelp size={18} /> <span>Help & support</span></button>
-          <div className="profile">
-            <div className="avatar">A</div>
-            <div><strong>Admin</strong><span>Store manager</span></div>
-            <button className="logout-button" onClick={onSignOut} aria-label="Sign out"><LogOut size={17} className="logout" /></button>
+  return <div className="app-shell">
+    <aside className={mobileNav ? 'sidebar mobile-open' : 'sidebar'}>
+      <div className="brand"><div className="brand-mark">MRK</div><div><strong>MRK Biryani</strong><span>Restaurant workspace</span></div></div>
+      <div className="side-label">WORKSPACE</div>
+      <nav className="nav-list">{nav.map(({ label, icon: Icon }) => <button className={activeNav === label ? 'nav-item active' : 'nav-item'} key={label} onClick={() => { setActiveNav(label); setMobileNav(false) }}><Icon size={18} strokeWidth={1.8}/><span>{label}</span>{label === 'Orders' && pendingOrders.length > 0 && <i className="nav-count">{pendingOrders.length}</i>}</button>)}</nav>
+      <div className="sidebar-bottom"><button className="nav-item" onClick={() => notify('Settings are coming in the next update')}><Settings size={18}/><span>Settings</span></button><button className="nav-item" onClick={() => notify('Contact your administrator for support')}><CircleHelp size={18}/><span>Help & support</span></button><div className="profile"><div className="avatar">A</div><div><strong>Admin workspace</strong><span>Local preview mode</span></div>{onSignOut && <button className="logout-button" onClick={onSignOut} aria-label="Sign out"><LogOut size={17}/></button>}</div></div>
+    </aside>
+    <main className="main-area">
+      <header className="topbar"><button className="mobile-menu" onClick={() => setMobileNav(v => !v)}><MenuIcon size={20}/></button><div className="breadcrumb"><span>Workspace</span><b>/</b><strong>{activeNav}</strong></div><div className="top-actions"><span className="open-pill"><i/> Store open</span><button className="icon-button" onClick={() => setActiveNav('Orders')} title="View orders"><Bell size={18}/>{pendingOrders.length > 0 && <em/>}</button><div className="top-date"><Clock3 size={16}/>{new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</div></div></header>
+      <div className="page-content">
+        <div className="page-heading"><div><div className="eyebrow">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()}</div><h1>{activeNav}</h1><p>{pageCopy[activeNav]}</p></div><button className="outline-button" onClick={() => { setOrders(readStore('mrk-orders', [])); notify('Workspace data refreshed') }}><RefreshCw size={15}/> Refresh</button></div>
+
+        {activeNav === 'Dashboard' && <div className="dashboard-view">
+          <div className="welcome-strip"><div><span className="welcome-kicker">WELCOME TO YOUR WORKSPACE</span><h2>Good service starts with a great overview.</h2><p>Here’s what’s happening at MRK Biryani today.</p></div><div className="welcome-art">🍛</div></div>
+          <div className="stat-grid">
+            <div className="stat-card"><div className="stat-top"><span>Today's revenue</span><span className="stat-icon orange"><IndianRupee size={17}/></span></div><strong>{money(todaySales)}</strong><small><TrendingUp size={13}/> From {todayOrders.length} orders today</small></div>
+            <div className="stat-card"><div className="stat-top"><span>Orders today</span><span className="stat-icon purple"><ShoppingBag size={17}/></span></div><strong>{todayOrders.length}</strong><small><Activity size={13}/> {pendingOrders.length} currently active</small></div>
+            <div className="stat-card"><div className="stat-top"><span>Items sold today</span><span className="stat-icon green"><Package size={17}/></span></div><strong>{todayItems}</strong><small>Across all recorded orders</small></div>
+            <div className="stat-card"><div className="stat-top"><span>Available tables</span><span className="stat-icon blue"><Table2 size={17}/></span></div><strong>{tables.filter(t => t.status === 'Available').length}<small className="stat-total"> / {tables.length}</small></strong><small>{tables.filter(t => t.status === 'Occupied').length} tables occupied</small></div>
           </div>
-        </div>
-      </aside>
+          <div className="dashboard-columns"><section className="content-card"><div className="card-heading"><div><h2>Recent orders</h2><p>Your latest order activity</p></div><button className="text-action" onClick={() => setActiveNav('Orders')}>View all <span>→</span></button></div>{orders.length ? <div className="recent-list">{orders.slice(0, 5).map(order => <div className="recent-row" key={order.id}><div className="recent-order-icon"><ShoppingBag size={16}/></div><div className="recent-main"><strong>{order.id}</strong><span>{order.items.reduce((n, i) => n + i.quantity, 0)} items · {order.type === 'Dine in' ? order.table : 'Takeaway'}</span></div><div className="recent-end"><strong>{money(order.total)}</strong><Status status={order.status}/></div></div>)}</div> : <Empty icon={<ShoppingBag size={22}/>} title="No orders yet" text="Create your first order from Point of sale." action="Start an order" onClick={() => setActiveNav('Point of sale')}/>}</section>
+          <section className="content-card"><div className="card-heading"><div><h2>Quick actions</h2><p>Common tasks, one click away</p></div></div><div className="quick-actions"><button onClick={() => setActiveNav('Point of sale')}><span className="quick-icon orange"><ShoppingCart size={18}/></span><span><b>New order</b><small>Start billing a guest</small></span><b>→</b></button><button onClick={() => openNewMenuItem()}><span className="quick-icon green"><Plus size={18}/></span><span><b>Add menu item</b><small>Create a new dish</small></span><b>→</b></button><button onClick={() => setActiveNav('Kitchen display')}><span className="quick-icon purple"><ChefHat size={18}/></span><span><b>Kitchen queue</b><small>Check pending dishes</small></span><b>→</b></button><button onClick={() => setActiveNav('Reports')}><span className="quick-icon blue"><BarChart3 size={18}/></span><span><b>View reports</b><small>Review sales activity</small></span><b>→</b></button></div></section></div>
+          <section className="content-card popular-card"><div className="card-heading"><div><h2>Popular menu items</h2><p>Based on orders recorded in this workspace</p></div><button className="text-action" onClick={() => setActiveNav('Menu management')}>Manage menu →</button></div><div className="popular-grid">{popularItems.map((item, index) => <div className="popular-item" key={item.id}><span className="popular-rank">0{index + 1}</span><div><b>{item.name}</b><small>{item.category}</small></div><strong>{item.sold} sold</strong></div>)}</div></section>
+        </div>}
 
-      <main className="main-area">
-        <header className="topbar">
-          <div className="breadcrumb"><span>Workspace</span><b>/</b><strong>{activeNav}</strong></div>
-          <div className="top-actions"><span className="open-pill"><i /> Store open</span><button className="icon-button"><Bell size={18} /><em /></button><div className="top-date"><Clock3 size={16} /> Today, 19 Dec</div></div>
-        </header>
+        {activeNav === 'Point of sale' && <div className="pos-layout"><section className="menu-panel"><div className="section-top"><div><h2>Menu</h2><p>Select items to add them to the current order.</p></div><span className="menu-availability"><i/> Menu available</span></div><div className="search-wrap"><Search size={18}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search dishes..."/></div><div className="category-tabs">{categories.map(item => <button key={item} className={category === item ? 'category-tab selected' : 'category-tab'} onClick={() => setCategory(item)}>{item}</button>)}</div><div className="menu-grid">{filtered.map(item => <button className="menu-card" key={item.id} onClick={() => addItem(item)}><div className={`food-art food-${item.id % 4}`}><span>{item.category === 'Biryani' ? '🍛' : item.category === 'Starters' ? '🍗' : item.category === 'Breads' ? '🫓' : item.category === 'Desserts' ? '🍮' : '🥤'}</span>{item.tag && <small>{item.tag}</small>}</div><div className="food-info"><strong>{item.name}</strong><div><b>{money(item.price)}</b><span><Plus size={15}/></span></div></div></button>)}</div>{!filtered.length && <div className="empty-search">No dishes found. Try another search.</div>}</section>
+          <section className="order-panel"><div className="order-heading"><div><h2>Current order</h2><p>{cart.length ? `${cart.reduce((n, i) => n + i.quantity, 0)} items selected` : 'New order'}</p></div><button className="clear-button" onClick={() => setCart([])} disabled={!cart.length}><Trash2 size={15}/> Clear</button></div><div className="order-options"><div className="segmented">{(['Dine in', 'Takeaway'] as const).map(type => <button key={type} className={orderType === type ? 'chosen' : ''} onClick={() => setOrderType(type)}>{type}</button>)}</div>{orderType === 'Dine in' && <label className="table-select">Table <select value={table} onChange={e => setTable(e.target.value)}>{tables.filter(t => t.status !== 'Occupied' || t.id === table).map(t => <option key={t.id}>{t.id}</option>)}</select><ChevronDown size={14}/></label>}</div><div className="cart-content">{cart.length === 0 ? <div className="empty-cart"><div><ShoppingBag size={25}/></div><strong>Your order is empty</strong><span>Choose a dish from the menu to get started.</span></div> : cart.map(item => <div className="cart-line" key={item.id}><div className="cart-food-icon">🍛</div><div className="cart-line-info"><strong>{item.name}</strong><span>{money(item.price)} each</span><div className="quantity"><button onClick={() => changeQuantity(item.id, -1)}><Minus size={13}/></button><b>{item.quantity}</b><button onClick={() => changeQuantity(item.id, 1)}><Plus size={13}/></button></div></div><strong className="line-total">{money(item.price * item.quantity)}</strong></div>)}</div><div className="bill-summary"><div><span>Subtotal</span><b>{money(subtotal)}</b></div><div><span>Estimated GST (5%)</span><b>{money(tax)}</b></div><div className="total-row"><strong>Total</strong><strong>{money(total)}</strong></div></div><div className="payment-method"><span>Payment method</span><div>{(['Cash', 'UPI', 'Card'] as const).map(method => <button key={method} className={payment === method ? 'payment-selected' : ''} onClick={() => setPayment(method)}>{method === 'Cash' ? <Wallet size={15}/> : <CreditCard size={15}/ >}{method}</button>)}</div></div><button className="checkout-button" disabled={!cart.length} onClick={() => setShowCheckout(true)}>Review order <span>{money(total)}</span></button><p className="secure-note">Record keeping only · No payment is processed</p></section></div>}
 
-        <div className="page-content">
-          <div className="page-heading">
-            <div><div className="eyebrow">FRIDAY, DECEMBER 19, 2026</div><h1>{activeNav === 'Point of sale' ? 'Point of sale' : activeNav}</h1><p>Take orders, manage your counter and keep service moving.</p></div>
-            <button className="outline-button"><Activity size={16} /> Live overview <span className="live-dot" /></button>
-          </div>
+        {activeNav === 'Orders' && <section className="content-card"><div className="card-heading"><div><h2>Order management</h2><p>{orders.length} orders recorded in this browser</p></div><button className="primary-button" onClick={() => setActiveNav('Point of sale')}><Plus size={14}/> New order</button></div><div className="filter-row"><div className="filter-tabs">{['All', 'Preparing', 'Ready', 'Completed'].map(f => <button key={f} className={orderFilter === f ? 'active' : ''} onClick={() => setOrderFilter(f)}>{f}</button>)}</div><span className="muted-caption">Newest first</span></div>{orders.filter(o => orderFilter === 'All' || o.status === orderFilter).length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Order</th><th>Time</th><th>Type / table</th><th>Items</th><th>Total</th><th>Status</th><th>Update</th></tr></thead><tbody>{orders.filter(o => orderFilter === 'All' || o.status === orderFilter).map(order => <tr key={order.id}><td><b>{order.id}</b></td><td>{new Date(order.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</td><td>{order.type === 'Dine in' ? order.table : 'Takeaway'}</td><td>{order.items.reduce((n, i) => n + i.quantity, 0)}</td><td><b>{money(order.total)}</b></td><td><Status status={order.status}/></td><td><select className="status-select" value={order.status} onChange={e => updateOrderStatus(order.id, e.target.value as Order['status'])}><option>Preparing</option><option>Ready</option><option>Completed</option></select></td></tr>)}</tbody></table></div> : <Empty icon={<ShoppingBag size={22}/>} title="No matching orders" text="New orders will appear here once created." action="Create order" onClick={() => setActiveNav('Point of sale')}/>}</section>}
 
-          {activeNav !== 'Point of sale' && <div className="placeholder-panel"><div className="placeholder-icon"><BarChart3 /></div><h2>{activeNav}</h2><p>This section is part of the next build phase. Your POS workspace is ready to use as a visual prototype.</p><button className="primary-button" onClick={() => setActiveNav('Point of sale')}>Return to point of sale</button></div>}
+        {activeNav === 'Kitchen display' && <div className="kitchen-view"><div className="kitchen-summary"><div><ChefHat size={20}/><b>{pendingOrders.length} active tickets</b></div><span>Keep this screen open for kitchen updates</span></div>{pendingOrders.length ? <div className="kitchen-grid">{pendingOrders.map(order => <article className="kitchen-ticket" key={order.id}><div className="ticket-head"><div><span className="ticket-label">ORDER TICKET</span><h3>{order.id}</h3></div><Status status={order.status}/></div><div className="ticket-meta"><span><Clock3 size={13}/>{new Date(order.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span><b>{order.type === 'Dine in' ? order.table : 'Takeaway'}</b></div><div className="ticket-items">{order.items.map(item => <div key={item.id}><b>{item.quantity} ×</b><span>{item.name}</span></div>)}</div><div className="ticket-actions">{order.status === 'Preparing' ? <button className="primary-button" onClick={() => updateOrderStatus(order.id, 'Ready')}><CircleCheck size={14}/> Mark ready</button> : <button className="primary-button ready-action" onClick={() => updateOrderStatus(order.id, 'Completed')}><Check size={14}/> Complete order</button>}</div></article>)}</div> : <Empty icon={<ChefHat size={22}/>} title="Kitchen is all caught up" text="New orders will appear here when they are placed." action="Go to POS" onClick={() => setActiveNav('Point of sale')}/>}</div>}
 
-          {activeNav === 'Point of sale' && <div className="pos-layout">
-            <section className="menu-panel">
-              <div className="section-top"><div><h2>Menu</h2><p>Select items to add them to the current order.</p></div><span className="menu-availability"><i /> Menu available</span></div>
-              <div className="search-wrap"><Search size={18} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search dishes..." /><kbd>⌘ K</kbd></div>
-              <div className="category-tabs">{categories.map(item => <button key={item} className={category === item ? 'category-tab selected' : 'category-tab'} onClick={() => setCategory(item)}>{item}</button>)}</div>
-              <div className="menu-grid">{filtered.map(item => <button className="menu-card" key={item.id} onClick={() => addItem(item)}>
-                <div className={`food-art food-${item.id % 4}`}><span>{item.category === 'Biryani' ? '🍛' : item.category === 'Starters' ? '🍗' : item.category === 'Breads' ? '🫓' : item.category === 'Desserts' ? '🍮' : '🥤'}</span>{item.tag && <small>{item.tag}</small>}</div>
-                <div className="food-info"><strong>{item.name}</strong><div><b>{money(item.price)}</b><span><Plus size={15} /></span></div></div>
-              </button>)}</div>
-              {!filtered.length && <div className="empty-search">No dishes found. Try another search.</div>}
-            </section>
+        {activeNav === 'Tables' && <div className="tables-view"><div className="table-stats"><div><span className="table-dot available"/>Available <b>{tables.filter(t => t.status === 'Available').length}</b></div><div><span className="table-dot occupied"/>Occupied <b>{tables.filter(t => t.status === 'Occupied').length}</b></div><div><span className="table-dot reserved"/>Reserved <b>{tables.filter(t => t.status === 'Reserved').length}</b></div></div><div className="table-card-grid">{tables.map(t => <article className={`dining-table ${t.status.toLowerCase()}`} key={t.id}><div className="table-card-top"><Table2 size={19}/><span>{t.status}</span></div><h3>{t.id}</h3><p><Users size={13}/> {t.seats} seats</p><select value={t.status} onChange={e => setTables(current => current.map(row => row.id === t.id ? { ...row, status: e.target.value as DiningTable['status'] } : row))}><option>Available</option><option>Occupied</option><option>Reserved</option></select></article>)}</div></div>}
 
-            <section className="order-panel">
-              <div className="order-heading"><div><h2>Current order</h2><p>Order # — New order</p></div><button className="clear-button" onClick={() => setCart([])} disabled={!cart.length}><Trash2 size={15} /> Clear</button></div>
-              <div className="order-options"><div className="segmented">{(['Dine in', 'Takeaway'] as const).map(type => <button key={type} className={orderType === type ? 'chosen' : ''} onClick={() => setOrderType(type)}>{type}</button>)}</div>{orderType === 'Dine in' && <label className="table-select">Table <select value={table} onChange={event => setTable(event.target.value)}><option>T-01</option><option>T-02</option><option>T-03</option><option>T-04</option><option>T-05</option><option>T-06</option></select><ChevronDown size={14} /></label>}</div>
-              <div className="cart-content">{cart.length === 0 ? <div className="empty-cart"><div><ShoppingBag size={25} /></div><strong>Your order is empty</strong><span>Choose a dish from the menu to get started.</span></div> : cart.map(item => <div className="cart-line" key={item.id}><div className="cart-food-icon">🍛</div><div className="cart-line-info"><strong>{item.name}</strong><span>{money(item.price)} each</span><div className="quantity"><button onClick={() => changeQuantity(item.id, -1)}><Minus size={13} /></button><b>{item.quantity}</b><button onClick={() => changeQuantity(item.id, 1)}><Plus size={13} /></button></div></div><strong className="line-total">{money(item.price * item.quantity)}</strong></div>)}</div>
-              <div className="bill-summary"><div><span>Subtotal</span><b>{money(subtotal)}</b></div><div><span>Estimated GST (5%)</span><b>{money(tax)}</b></div><div className="total-row"><strong>Total</strong><strong>{money(total)}</strong></div></div>
-              <div className="payment-method"><span>Payment method</span><div>{(['Cash', 'UPI', 'Card'] as const).map(method => <button key={method} className={payment === method ? 'payment-selected' : ''} onClick={() => setPayment(method)}>{method === 'Cash' ? <Wallet size={15} /> : <CreditCard size={15} />}{method}</button>)}</div></div>
-              <button className="checkout-button" disabled={!cart.length} onClick={() => setShowCheckout(true)}>Review order <span>{money(total)}</span></button>
-              <p className="secure-note">Payments are not processed in this demo.</p>
-            </section>
-          </div>}
-        </div>
-      </main>
+        {activeNav === 'Menu management' && <section className="content-card"><div className="card-heading"><div><h2>Menu catalogue</h2><p>{menuItems.length} items · Manage names, categories and prices</p></div><button className="primary-button" onClick={() => openNewMenuItem()}><Plus size={14}/> Add item</button></div><div className="table-scroll"><table className="data-table"><thead><tr><th>Item name</th><th>Category</th><th>Price</th><th>Tag</th><th>Availability</th><th>Actions</th></tr></thead><tbody>{menuItems.map(item => <tr key={item.id}><td><div className="menu-name-cell"><span>{item.category === 'Biryani' ? '🍛' : item.category === 'Starters' ? '🍗' : '🍽️'}</span><b>{item.name}</b></div></td><td>{item.category}</td><td><b>{money(item.price)}</b></td><td>{item.tag || '—'}</td><td><button className={item.available ? 'availability-toggle on' : 'availability-toggle'} onClick={() => setMenuItems(current => current.map(row => row.id === item.id ? { ...row, available: !row.available } : row))}>{item.available ? 'Available' : 'Hidden'}</button></td><td><div className="row-actions"><button onClick={() => openNewMenuItem(item)} title="Edit"><Pencil size={15}/></button><button onClick={() => deleteMenuItem(item.id)} title="Delete"><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div></section>}
 
-      {notice && <div className="toast"><span>✓</span>{notice}<button onClick={() => setNotice('')}><X size={15} /></button></div>}
-      {showCheckout && <div className="modal-backdrop" onClick={() => setShowCheckout(false)}><div className="checkout-modal" onClick={event => event.stopPropagation()}><button className="modal-close" onClick={() => setShowCheckout(false)}><X /></button><div className="modal-icon"><ShoppingBag /></div><h2>Review your order</h2><p>Check the details before creating this demo order.</p><div className="review-row"><span>Order type</span><b>{orderType}{orderType === 'Dine in' ? ` · ${table}` : ''}</b></div><div className="review-row"><span>Items</span><b>{cart.reduce((sum, item) => sum + item.quantity, 0)}</b></div><div className="review-row"><span>Payment method</span><b>{payment}</b></div><div className="review-total"><span>Total including estimated GST</span><strong>{money(total)}</strong></div><button className="checkout-button" onClick={finishOrder}>Create demo order</button><small>Supabase order storage and payment integration will be added next.</small></div></div>}
-    </div>
-  )
+        {activeNav === 'Customers' && <section className="content-card"><div className="card-heading"><div><h2>Guest activity</h2><p>Customer profiles can be added when customer details are collected at checkout.</p></div><span className="coming-chip">BASIC CRM</span></div><div className="customer-summary"><div><span>Recorded orders</span><b>{orders.length}</b></div><div><span>Average order value</span><b>{money(orders.length ? orders.reduce((s, o) => s + o.total, 0) / orders.length : 0)}</b></div><div><span>Repeat order data</span><b>Not collected</b></div></div><div className="info-note"><CircleAlert size={17}/> Guest names and phone numbers are not collected yet. This avoids storing personal information without a clear business need. Customer profiles can be enabled as a later step.</div></section>}
+
+        {activeNav === 'Reports' && <div className="reports-view"><section className="content-card"><div className="card-heading"><div><h2>Sales overview</h2><p>Revenue from orders recorded in this workspace</p></div><select className="report-select" value={reportRange} onChange={e => setReportRange(e.target.value)}><option>Today</option><option>7 days</option><option>All time</option></select></div><div className="report-kpis"><div><span>Total revenue</span><b>{money(reportSales)}</b></div><div><span>Orders</span><b>{reportOrders.length}</b></div><div><span>Average ticket</span><b>{money(reportOrders.length ? reportSales / reportOrders.length : 0)}</b></div></div><div className="report-bars">{Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const key = d.toLocaleDateString('en-CA'); const amount = orders.filter(o => o.createdAt.slice(0, 10) === key).reduce((s, o) => s + o.total, 0); const max = Math.max(1, ...Array.from({ length: 7 }, (_, j) => { const x = new Date(); x.setDate(x.getDate() - (6 - j)); return orders.filter(o => o.createdAt.slice(0, 10) === x.toLocaleDateString('en-CA')).reduce((s, o) => s + o.total, 0) })); return <div className="bar-column" key={key}><div className="bar-track"><div className="bar-fill" style={{ height: `${Math.max(4, amount / max * 100)}%` }} title={money(amount)}/></div><span>{d.toLocaleDateString('en-IN', { weekday: 'short' })}</span></div> })}</div></section><section className="content-card"><div className="card-heading"><div><h2>Top selling items</h2><p>Quantity sold across selected history</p></div></div>{popularItems.map(item => <div className="popular-item report-item" key={item.id}><span className="popular-rank">•</span><div><b>{item.name}</b><small>{item.category}</small></div><strong>{item.sold} sold</strong></div>)}</section></div>}
+      </div>
+    </main>
+    {notice && <div className="toast"><span>✓</span>{notice}<button onClick={() => setNotice('')}><X size={15}/></button></div>}
+    {showCheckout && <div className="modal-backdrop" onClick={() => setShowCheckout(false)}><div className="checkout-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setShowCheckout(false)}><X/></button><div className="modal-icon"><ShoppingBag/></div><h2>Review your order</h2><p>Confirm the order details before saving it.</p><div className="review-row"><span>Order type</span><b>{orderType}{orderType === 'Dine in' ? ` · ${table}` : ''}</b></div><div className="review-row"><span>Items</span><b>{cart.reduce((sum, item) => sum + item.quantity, 0)}</b></div><div className="review-row"><span>Payment method</span><b>{payment}</b></div><div className="review-total"><span>Total including estimated GST</span><strong>{money(total)}</strong></div><button className="checkout-button" onClick={finishOrder}>Confirm & create order</button><small>Order is saved in this browser for this preview.</small></div></div>}
+    {menuModal && <div className="modal-backdrop" onClick={() => setMenuModal(false)}><div className="checkout-modal menu-editor" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setMenuModal(false)}><X/></button><div className="modal-icon"><Utensils/></div><h2>{editing ? 'Edit menu item' : 'Add menu item'}</h2><p>Update your restaurant menu catalogue.</p><label className="editor-label">Item name<input value={draftName} onChange={e => setDraftName(e.target.value)} placeholder="e.g. Chicken Dum Biryani"/></label><label className="editor-label">Category<select value={draftCategory} onChange={e => setDraftCategory(e.target.value)}>{categories.filter(c => c !== 'All items').map(c => <option key={c}>{c}</option>)}</select></label><label className="editor-label">Price (₹)<input type="number" min="1" value={draftPrice} onChange={e => setDraftPrice(e.target.value)}/></label><label className="editor-label">Label (optional)<input value={draftTag} onChange={e => setDraftTag(e.target.value)} placeholder="Popular, Chef pick..."/></label><button className="checkout-button" disabled={!draftName.trim() || Number(draftPrice) <= 0} onClick={saveMenuItem}>{editing ? 'Save changes' : 'Add to menu'}</button></div></div>}
+  </div>
 }
+
+function Status({ status }: { status: Order['status'] }) { return <span className={`status-pill ${status.toLowerCase()}`}>{status}</span> }
+function Empty({ icon, title, text, action, onClick }: { icon: React.ReactNode; title: string; text: string; action: string; onClick: () => void }) { return <div className="empty-state"><div>{icon}</div><h3>{title}</h3><p>{text}</p><button className="primary-button" onClick={onClick}>{action}</button></div> }
