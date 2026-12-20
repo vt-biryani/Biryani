@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { LockKeyhole, Mail, ShieldCheck } from 'lucide-react'
 import App from './App'
+import SupabaseWorkspace from './SupabaseWorkspace'
 import { supabase, supabaseConfigured } from './lib/supabase'
 
 export default function AuthGate() {
@@ -40,7 +41,7 @@ export default function AuthGate() {
 
   if (!supabaseConfigured || !supabase) return <div className="auth-loading">Supabase setup is missing. Check the Vercel environment variables and redeploy.</div>
   if (checking) return <div className="auth-loading">Opening MRK Biryani POS…</div>
-  if (session) return <App onSignOut={signOut} />
+  if (session) return <SupabaseWorkspace><App onSignOut={signOut} /></SupabaseWorkspace>
 
   return (
     <main className="auth-screen">
