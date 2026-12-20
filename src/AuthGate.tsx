@@ -1,0 +1,63 @@
+import { FormEvent, useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { LockKeyhole, Mail, ShieldCheck } from 'lucide-react'
+import App from './App'
+import { supabase } from './lib/supabase'
+
+export default function AuthGate() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [checking, setChecking] = useState(true)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setChecking(false)
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      setChecking(false)
+    })
+    return () => listener.subscription.unsubscribe()
+  }, [])
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setBusy(true)
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    if (signInError) setError(signInError.message)
+    setBusy(false)
+  }
+
+  async function signOut() {
+    await supabase.auth.signOut()
+  }
+
+  if (checking) return <div className="auth-loading">Opening MRK Biryani POS…</div>
+  if (session) return <App onSignOut={signOut} />
+
+  return (
+    <main className="auth-screen">
+      <section className="auth-card">
+        <div className="auth-brand-mark">MRK</div>
+        <div className="auth-eyebrow">STAFF WORKSPACE</div>
+        <h1>Welcome back</h1>
+        <p className="auth-subtitle">Sign in to continue to MRK Biryani POS.</p>
+        <form onSubmit={signIn}>
+          <label htmlFor="staff-email">Email address</label>
+          <div className="auth-input"><Mail size={17} /><input id="staff-email" type="email" autoComplete="username" placeholder="staff@mrkbiryani.com" value={email} onChange={event => setEmail(event.target.value)} required /></div>
+          <label htmlFor="staff-password">Password</label>
+          <div className="auth-input"><LockKeyhole size={17} /><input id="staff-password" type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={event => setPassword(event.target.value)} required /></div>
+          {error && <div className="auth-error" role="alert">{error}</div>}
+          <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in to POS'}</button>
+        </form>
+        <div className="auth-footnote"><ShieldCheck size={15} /> Staff accounts are managed by your administrator.</div>
+      </section>
+      <div className="auth-footer">MRK Biryani · Point of sale</div>
+    </main>
+  )
+}
