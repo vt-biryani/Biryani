@@ -62,6 +62,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const [checkoutRedeemPoints, setCheckoutRedeemPoints] = useState('0')
   const [selectedReceipt, setSelectedReceipt] = useState<Order | null>(null)
   const [notice, setNotice] = useState('')
+  const [qrOrderNotice, setQrOrderNotice] = useState<Order | null>(null)
   const [menuModal, setMenuModal] = useState(false)
   const [editing, setEditing] = useState<MenuItem | null>(null)
   const [draftName, setDraftName] = useState('')
@@ -79,7 +80,15 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   useEffect(() => { localStorage.setItem('mrk-menu', JSON.stringify(menuItems)) }, [menuItems])
   useEffect(() => { localStorage.setItem('mrk-orders', JSON.stringify(orders)) }, [orders])
   useEffect(() => {
-    const syncQrOrders = () => setOrders(readStore('mrk-orders', []))
+    const syncQrOrders = (event: Event) => {
+      const newOrders = (event as CustomEvent<Order[]>).detail || []
+      setOrders(readStore('mrk-orders', []))
+      if (newOrders.length) {
+        const latest = newOrders[newOrders.length - 1]
+        setQrOrderNotice(latest)
+        setTables(current => current.map(row => newOrders.some(order => order.table === row.id && order.status !== 'Completed') ? { ...row, status: 'Occupied' } : row))
+      }
+    }
     window.addEventListener('mrk-workspace-orders-updated', syncQrOrders)
     return () => window.removeEventListener('mrk-workspace-orders-updated', syncQrOrders)
   }, [])
@@ -295,6 +304,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
       <nav className="nav-list">{nav.map(({ label, icon: Icon }) => <button className={activeNav === label ? 'nav-item active' : 'nav-item'} key={label} onClick={() => { setActiveNav(label); setMobileNav(false) }}><Icon size={18} strokeWidth={1.8}/><span>{label}</span>{label === 'Orders' && pendingOrders.length > 0 && <i className="nav-count">{pendingOrders.length}</i>}</button>)}</nav>
       <div className="sidebar-bottom"><button className="nav-item" onClick={() => notify('Settings are coming in the next update')}><Settings size={18}/><span>Settings</span></button><button className="nav-item" onClick={() => notify('Contact your administrator for support')}><CircleHelp size={18}/><span>Help & support</span></button><div className="profile"><div className="avatar">A</div><div><strong>Admin workspace</strong><span>Local preview mode</span></div>{onSignOut && <button className="logout-button" onClick={onSignOut} aria-label="Sign out"><LogOut size={17}/></button>}</div></div>
     </aside>
+    {qrOrderNotice && <div role="status" style={{ position: 'fixed', top: 82, right: 24, zIndex: 1000, width: 'min(370px, calc(100vw - 32px))', background: '#ffffff', border: '1px solid #dce8df', borderLeft: '4px solid #159957', borderRadius: 14, boxShadow: '0 14px 40px rgba(20,35,25,.18)', padding: 16, color: '#1d2b22' }}><div style={{ display: 'flex', alignItems: 'flex-start', gap: 11 }}><div style={{ width: 36, height: 36, flexShrink: 0, borderRadius: 10, background: '#eaf8ef', display: 'grid', placeItems: 'center', color: '#16834b' }}><Bell size={19}/></div><div style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: 14 }}>New QR order · {qrOrderNotice.table}</b><span style={{ display: 'block', marginTop: 4, fontSize: 12, color: '#637168' }}>{qrOrderNotice.id} · {qrOrderNotice.items.reduce((n, item) => n + item.quantity, 0)} items · {money(qrOrderNotice.total)}</span><button onClick={() => { setActiveNav('Orders'); setQrOrderNotice(null) }} style={{ marginTop: 11, border: 0, borderRadius: 8, background: '#173d2a', color: '#fff', padding: '8px 12px', fontWeight: 700, cursor: 'pointer' }}>View order</button></div><button aria-label="Dismiss notification" onClick={() => setQrOrderNotice(null)} style={{ border: 0, background: 'transparent', color: '#68756d', cursor: 'pointer', padding: 2 }}><X size={18}/></button></div></div>}
     <main className="main-area">
       <header className="topbar"><button className="mobile-menu" onClick={() => setMobileNav(v => !v)}><MenuIcon size={20}/></button><div className="breadcrumb"><span>Workspace</span><b>/</b><strong>{activeNav}</strong></div><div className="top-actions"><span className="open-pill"><i/> Store open</span><button className="icon-button" onClick={() => setActiveNav('Orders')} title="View orders"><Bell size={18}/>{pendingOrders.length > 0 && <em/>}</button><div className="top-date"><Clock3 size={16}/>{new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</div></div></header>
       <div className="page-content">
