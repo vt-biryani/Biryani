@@ -108,7 +108,7 @@
 
 /* AI-generated food photo sprite for every seeded POS menu dish */
 .food-art.food-photo{
-  background-image:url("https://raw.githubusercontent.com/vt-biryani/Biryani/8e639a9564da6bc21716867142c8f0ec2ab869d7/public/mrk-food-menu.webp");
+  background-image:url("/mrk-food-menu-hq.webp");
   background-size:400% 300%;
   background-repeat:no-repeat;
   background-color:#4b3020;
