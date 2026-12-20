@@ -12,6 +12,7 @@ type MenuItem = { id: number; name: string; category: string; price: number; tag
 type CartLine = MenuItem & { quantity: number }
 type Order = { id: string; createdAt: string; items: CartLine[]; subtotal: number; tax: number; total: number; type: 'Dine in' | 'Takeaway'; table: string; payment: 'Cash' | 'UPI' | 'Card'; status: 'Preparing' | 'Ready' | 'Completed' }
 type DiningTable = { id: string; seats: number; status: 'Available' | 'Occupied' | 'Reserved' }
+type StockItem = { id: number; name: string; unit: string; quantity: number; minimum: number; costPerUnit: number }
 
 const seedMenu: MenuItem[] = [
   { id: 1, name: 'Chicken Dum Biryani', category: 'Biryani', price: 220, tag: 'Popular', available: true },
@@ -38,6 +39,12 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => readStore('mrk-menu', seedMenu))
   const [orders, setOrders] = useState<Order[]>(() => readStore('mrk-orders', []))
   const [tables, setTables] = useState<DiningTable[]>(() => readStore('mrk-tables', seedTables))
+  const [stock, setStock] = useState<StockItem[]>(() => readStore('mrk-stock', []))
+  const [stockName, setStockName] = useState('')
+  const [stockUnit, setStockUnit] = useState('kg')
+  const [stockQuantity, setStockQuantity] = useState('')
+  const [stockMinimum, setStockMinimum] = useState('')
+  const [stockCost, setStockCost] = useState('')
   const [category, setCategory] = useState('All items')
   const [search, setSearch] = useState('')
   const [orderType, setOrderType] = useState<'Dine in' | 'Takeaway'>('Dine in')
@@ -63,6 +70,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   useEffect(() => { localStorage.setItem('mrk-menu', JSON.stringify(menuItems)) }, [menuItems])
   useEffect(() => { localStorage.setItem('mrk-orders', JSON.stringify(orders)) }, [orders])
   useEffect(() => { localStorage.setItem('mrk-tables', JSON.stringify(tables)) }, [tables])
+  useEffect(() => { localStorage.setItem('mrk-stock', JSON.stringify(stock)) }, [stock])
 
   const filtered = useMemo(() => menuItems.filter(item => item.available && (category === 'All items' || item.category === category) && item.name.toLowerCase().includes(search.toLowerCase())), [menuItems, category, search])
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -76,6 +84,17 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const reportSales = reportOrders.reduce((sum, order) => sum + order.total, 0)
   const popularItems = menuItems.map(item => ({ ...item, sold: orders.reduce((sum, order) => sum + order.items.filter(line => line.id === item.id).reduce((n, line) => n + line.quantity, 0), 0) })).sort((a, b) => b.sold - a.sold).slice(0, 5)
 
+  const lowStockItems = stock.filter(item => item.quantity <= item.minimum)
+  const stockValue = stock.reduce((sum, item) => sum + item.quantity * item.costPerUnit, 0)
+  function addStockItem() {
+    const quantity = Number(stockQuantity), minimum = Number(stockMinimum), cost = Number(stockCost)
+    if (!stockName.trim() || !Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(minimum) || minimum < 0 || !Number.isFinite(cost) || cost < 0) { notify('Please enter valid stock details'); return }
+    setStock(current => [...current, { id: Math.max(0, ...current.map(item => item.id)) + 1, name: stockName.trim(), unit: stockUnit, quantity, minimum, costPerUnit: cost }])
+    setStockName(''); setStockQuantity(''); setStockMinimum(''); setStockCost(''); notify('Inventory item added')
+  }
+  function adjustStock(id: number, amount: number) {
+    setStock(current => current.map(item => item.id === id ? { ...item, quantity: Math.max(0, Number((item.quantity + amount).toFixed(3))) } : item))
+  }
   function notify(message: string) { setNotice(message); window.setTimeout(() => setNotice(''), 3500) }
   function addItem(item: MenuItem) {
     setCart(current => { const found = current.find(line => line.id === item.id); return found ? current.map(line => line.id === item.id ? { ...line, quantity: line.quantity + 1 } : line) : [...current, { ...item, quantity: 1 }] })
@@ -155,9 +174,9 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const nav = [
     { label: 'Dashboard', icon: LayoutDashboard }, { label: 'Point of sale', icon: ShoppingCart }, { label: 'Orders', icon: ShoppingBag },
     { label: 'Tables', icon: Table2 }, { label: 'Kitchen display', icon: Soup }, { label: 'Menu management', icon: MenuIcon },
-    { label: 'Customers', icon: Users }, { label: 'AI food assistant', icon: Sparkles }, { label: 'Reports', icon: BarChart3 },
+    { label: 'Customers', icon: Users }, { label: 'Inventory', icon: Package }, { label: 'AI food assistant', icon: Sparkles }, { label: 'Reports', icon: BarChart3 },
   ]
-  const pageCopy: Record<string, string> = { Dashboard: 'Your restaurant at a glance. Track sales, orders and service in real time.', 'Point of sale': 'Build an order, choose a table and collect payment at the counter.', Orders: 'Track every order from preparation to completion.', Tables: 'Manage seating, occupancy and table availability.', 'Kitchen display': 'A live queue for the kitchen team.', 'Menu management': 'Manage dishes, categories, pricing and availability.', Customers: 'A quick view of guest activity from recorded orders.', Reports: 'Review sales performance and popular menu items.' }
+  const pageCopy: Record<string, string> = { Dashboard: 'Your restaurant at a glance. Track sales, orders and service in real time.', 'Point of sale': 'Build an order, choose a table and collect payment at the counter.', Orders: 'Track every order from preparation to completion.', Tables: 'Manage seating, occupancy and table availability.', 'Kitchen display': 'A live queue for the kitchen team.', 'Menu management': 'Manage dishes, categories, pricing and availability.', Customers: 'A quick view of guest activity from recorded orders.', Inventory: 'Track ingredients, stock levels and estimated stock value.', Reports: 'Review sales performance and popular menu items.' }
 
   return <div className="app-shell">
     <aside className={mobileNav ? 'sidebar mobile-open' : 'sidebar'}>
@@ -196,6 +215,31 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
         {activeNav === 'Tables' && <div className="tables-view"><div className="table-stats"><div><span className="table-dot available"/>Available <b>{tables.filter(t => t.status === 'Available').length}</b></div><div><span className="table-dot occupied"/>Occupied <b>{tables.filter(t => t.status === 'Occupied').length}</b></div><div><span className="table-dot reserved"/>Reserved <b>{tables.filter(t => t.status === 'Reserved').length}</b></div></div><div className="table-card-grid">{tables.map(t => <article className={`dining-table ${t.status.toLowerCase()}`} key={t.id}><div className="table-card-top"><Table2 size={19}/><span>{t.status}</span></div><h3>{t.id}</h3><p><Users size={13}/> {t.seats} seats</p><select value={t.status} onChange={e => setTables(current => current.map(row => row.id === t.id ? { ...row, status: e.target.value as DiningTable['status'] } : row))}><option>Available</option><option>Occupied</option><option>Reserved</option></select></article>)}</div></div>}
 
         {activeNav === 'Menu management' && <section className="content-card"><div className="card-heading"><div><h2>Menu catalogue</h2><p>{menuItems.length} items · Manage names, categories and prices</p></div><button className="primary-button" onClick={() => openNewMenuItem()}><Plus size={14}/> Add item</button></div><div className="table-scroll"><table className="data-table"><thead><tr><th>Item name</th><th>Category</th><th>Price</th><th>Tag</th><th>Availability</th><th>Actions</th></tr></thead><tbody>{menuItems.map(item => <tr key={item.id}><td><div className="menu-name-cell"><span>{item.category === 'Biryani' ? '🍛' : item.category === 'Starters' ? '🍗' : '🍽️'}</span><b>{item.name}</b></div></td><td>{item.category}</td><td><b>{money(item.price)}</b></td><td>{item.tag || '—'}</td><td><button className={item.available ? 'availability-toggle on' : 'availability-toggle'} onClick={() => setMenuItems(current => current.map(row => row.id === item.id ? { ...row, available: !row.available } : row))}>{item.available ? 'Available' : 'Hidden'}</button></td><td><div className="row-actions"><button onClick={() => openNewMenuItem(item)} title="Edit"><Pencil size={15}/></button><button onClick={() => deleteMenuItem(item.id)} title="Delete"><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div></section>}
+
+
+        {activeNav === 'Inventory' && <div className="inventory-view">
+          <div className="inventory-kpis">
+            <div className="stat-card"><div className="stat-top"><span>Stock items</span><Package size={17}/></div><strong>{stock.length}</strong><small>Ingredients and supplies tracked</small></div>
+            <div className="stat-card"><div className="stat-top"><span>Low stock alerts</span><CircleAlert size={17}/></div><strong>{lowStockItems.length}</strong><small>At or below minimum level</small></div>
+            <div className="stat-card"><div className="stat-top"><span>Estimated stock value</span><IndianRupee size={17}/></div><strong>{money(stockValue)}</strong><small>Based on cost per unit entered</small></div>
+          </div>
+          <section className="content-card inventory-add">
+            <div className="card-heading"><div><h2>Add inventory item</h2><p>Enter your actual ingredient quantity and minimum stock alert.</p></div></div>
+            <div className="inventory-form">
+              <label className="editor-label">Ingredient / item<input value={stockName} onChange={e => setStockName(e.target.value)} placeholder="e.g. Basmati rice"/></label>
+              <label className="editor-label">Unit<select value={stockUnit} onChange={e => setStockUnit(e.target.value)}>{['kg','g','litre','ml','piece','packet','dozen'].map(unit => <option key={unit}>{unit}</option>)}</select></label>
+              <label className="editor-label">Current quantity<input type="number" min="0" step="0.001" value={stockQuantity} onChange={e => setStockQuantity(e.target.value)} placeholder="e.g. 25"/></label>
+              <label className="editor-label">Low stock at<input type="number" min="0" step="0.001" value={stockMinimum} onChange={e => setStockMinimum(e.target.value)} placeholder="e.g. 5"/></label>
+              <label className="editor-label">Cost per unit (₹)<input type="number" min="0" step="0.01" value={stockCost} onChange={e => setStockCost(e.target.value)} placeholder="e.g. 90"/></label>
+              <button className="primary-button inventory-add-button" disabled={!stockName.trim() || stockQuantity === '' || stockMinimum === '' || stockCost === ''} onClick={addStockItem}><Plus size={14}/> Add item</button>
+            </div>
+          </section>
+          <section className="content-card inventory-list-card">
+            <div className="card-heading"><div><h2>Stock register</h2><p>{stock.length} items · Update quantities when stock comes in or is used.</p></div>{lowStockItems.length > 0 && <span className="inventory-alert">{lowStockItems.length} need attention</span>}</div>
+            {stock.length ? <div className="table-scroll"><table className="data-table inventory-table"><thead><tr><th>Item</th><th>Available</th><th>Minimum</th><th>Cost / unit</th><th>Stock value</th><th>Stock action</th></tr></thead><tbody>{stock.map(item => <tr key={item.id}><td><b>{item.name}</b><small className="inventory-unit">{item.unit}</small></td><td><b>{item.quantity} {item.unit}</b>{item.quantity <= item.minimum && <span className="inventory-low">Low stock</span>}</td><td>{item.minimum} {item.unit}</td><td>{money(item.costPerUnit)}</td><td><b>{money(item.quantity * item.costPerUnit)}</b></td><td><div className="inventory-actions"><button onClick={() => adjustStock(item.id, -1)} disabled={item.quantity <= 0} aria-label={`Use one ${item.unit} of ${item.name}`}>−</button><button onClick={() => adjustStock(item.id, 1)} aria-label={`Add one ${item.unit} of ${item.name}`}>+</button><button className="inventory-delete" onClick={() => { if (window.confirm(`Delete ${item.name} from inventory?`)) setStock(current => current.filter(row => row.id !== item.id)) }} aria-label={`Delete ${item.name}`}><Trash2 size={13}/></button></div></td></tr>)}</tbody></table></div> : <Empty icon={<Package size={22}/>} title="No inventory added yet" text="Add your first ingredient above. Use your real quantities; no sample stock is pre-filled." action="Add first item" onClick={() => document.querySelector<HTMLInputElement>('.inventory-add input')?.focus()}/>}
+          </section>
+          <p className="inventory-note"><CircleAlert size={14}/> Stock quantities are updated manually for now. They are shared with signed-in workspace users, but are not automatically deducted when an order is placed because recipes and ingredient quantities have not been configured.</p>
+        </div>}
 
         {activeNav === 'Customers' && <section className="content-card"><div className="card-heading"><div><h2>Guest activity</h2><p>Customer profiles can be added when customer details are collected at checkout.</p></div><span className="coming-chip">BASIC CRM</span></div><div className="customer-summary"><div><span>Recorded orders</span><b>{orders.length}</b></div><div><span>Average order value</span><b>{money(orders.length ? orders.reduce((s, o) => s + o.total, 0) / orders.length : 0)}</b></div><div><span>Repeat order data</span><b>Not collected</b></div></div><div className="info-note"><CircleAlert size={17}/> Guest names and phone numbers are not collected yet. This avoids storing personal information without a clear business need. Customer profiles can be enabled as a later step.</div></section>}
 
