@@ -15,8 +15,12 @@ export default function AuthGate() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    supabase!.auth.getSession().then(({ data }) => {
+    supabase!.auth.getSession().then(({ data, error }) => {
+      if (error) setError(error.message)
       setSession(data.session)
+      setChecking(false)
+    }).catch((error: unknown) => {
+      setError(error instanceof Error ? error.message : 'Could not connect to Supabase.')
       setChecking(false)
     })
     const { data: listener } = supabase!.auth.onAuthStateChange((_event, nextSession) => {
@@ -30,16 +34,21 @@ export default function AuthGate() {
     event.preventDefault()
     setError('')
     setBusy(true)
-    const { error: signInError } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
-    if (signInError) setError(signInError.message)
-    setBusy(false)
+    try {
+      const { error: signInError } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
+      if (signInError) setError(signInError.message)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Login failed. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function signOut() {
     await supabase!.auth.signOut()
   }
 
-  if (!supabaseConfigured || !supabase) return <div className="auth-loading">Supabase setup is missing. Check the Vercel environment variables and redeploy.</div>
+  if (!supabaseConfigured || !supabase) return <main className="auth-screen"><section className="auth-card"><div className="auth-brand-mark">MRK</div><div className="auth-eyebrow">STAFF WORKSPACE</div><h1>Login setup pending</h1><p className="auth-subtitle">Vercel mein VITE_SUPABASE_URL aur VITE_SUPABASE_PUBLISHABLE_KEY set karke redeploy karein.</p></section></main>
   if (checking) return <div className="auth-loading">Opening MRK Biryani POS…</div>
   if (session) return <SupabaseWorkspace><App onSignOut={signOut} /></SupabaseWorkspace>
 
@@ -47,9 +56,9 @@ export default function AuthGate() {
     <main className="auth-screen">
       <section className="auth-card">
         <div className="auth-brand-mark">MRK</div>
-        <div className="auth-eyebrow">STAFF WORKSPACE</div>
+        <div className="auth-eyebrow">MRK BIRYANI · STAFF LOGIN</div>
         <h1>Welcome back</h1>
-        <p className="auth-subtitle">Sign in to continue to MRK Biryani POS.</p>
+        <p className="auth-subtitle">Apne staff email aur password se POS mein sign in karein.</p>
         <form onSubmit={signIn}>
           <label htmlFor="staff-email">Email address</label>
           <div className="auth-input"><Mail size={17} /><input id="staff-email" type="email" autoComplete="username" placeholder="staff@mrkbiryani.com" value={email} onChange={event => setEmail(event.target.value)} required /></div>
