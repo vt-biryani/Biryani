@@ -23,7 +23,8 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
   const [ready, setReady] = useState(false)
   const [message, setMessage] = useState('')
   useEffect(() => {
-    if (!supabase) { setMessage('Supabase is not configured.'); setReady(true); return }
+    const client = supabase
+    if (!client) { setMessage('Supabase is not configured.'); setReady(true); return }
     let active = true
     let remoteUpdate = false
     let saveTimer: number | undefined
@@ -32,9 +33,9 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
 
     const save = async () => {
       if (!active || remoteUpdate) return
-      const userResult = await supabase.auth.getUser()
+      const userResult = await client.auth.getUser()
       if (!userResult.data.user) return
-      const { error } = await supabase.from('pos_workspace_state').upsert({
+      const { error } = await client.from('pos_workspace_state').upsert({
         id: 1, state: readWorkspace(), updated_by: userResult.data.user.id,
         updated_at: new Date().toISOString(),
       }, { onConflict: 'id' })
@@ -43,7 +44,7 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
     }
 
     const initialise = async () => {
-      const { data, error } = await supabase.from('pos_workspace_state')
+      const { data, error } = await client.from('pos_workspace_state')
         .select('state').eq('id', 1).maybeSingle()
       if (!active) return
       if (error) {
@@ -69,7 +70,7 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
       }
     }
 
-    const channel = supabase.channel('mrk-pos-workspace')
+    const channel = client.channel('mrk-pos-workspace')
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'pos_workspace_state', filter: 'id=eq.1',
       }, payload => {
@@ -88,7 +89,7 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
       active = false
       if (saveTimer) window.clearTimeout(saveTimer)
       storage.setItem = originalSetItem
-      void supabase.removeChannel(channel)
+      void client.removeChannel(channel)
     }
   }, [])
 
