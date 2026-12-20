@@ -117,8 +117,8 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
         if (newQrOrders.length) {
           playOrderAlert()
           if ('Notification' in window && Notification.permission === 'granted') {
-            newQrOrders.forEach(order => new Notification('New MRK Biryani order!', {
-              body: order.id + ' · ' + (order.table || 'Table') + ' · QR menu order received',
+            newQrOrders.forEach(order => new Notification('New order from ' + (order.table || 'your table'), {
+              body: 'QR order ' + order.id + ' received. Open POS to view order details.',
               tag: order.id || 'mrk-qr-order', icon: '/favicon.ico'
             }))
           }
@@ -126,8 +126,11 @@ export default function SupabaseWorkspace({ children }: { children: ReactNode })
         remoteUpdate = true
         applyWorkspace(incoming)
         remoteUpdate = false
-        if (newQrOrders.length) window.setTimeout(() => { if (active) window.location.reload() }, 1200)
-        else window.location.reload()
+        if (newQrOrders.length) {
+          window.dispatchEvent(new Event('mrk-workspace-orders-updated'))
+        } else {
+          window.location.reload()
+        }
       }).subscribe()
 
     void initialise()
