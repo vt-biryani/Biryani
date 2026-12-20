@@ -13,6 +13,7 @@ type CartLine = MenuItem & { quantity: number }
 type Order = { id: string; createdAt: string; items: CartLine[]; subtotal: number; tax: number; total: number; type: 'Dine in' | 'Takeaway'; table: string; payment: 'Cash' | 'UPI' | 'Card'; status: 'Preparing' | 'Ready' | 'Completed' }
 type DiningTable = { id: string; seats: number; status: 'Available' | 'Occupied' | 'Reserved' }
 type StockItem = { id: number; name: string; unit: string; quantity: number; minimum: number; costPerUnit: number }
+type RecipeLine = { stockItemId: number; quantity: number }
 
 const seedMenu: MenuItem[] = [
   { id: 1, name: 'Chicken Dum Biryani', category: 'Biryani', price: 220, tag: 'Popular', available: true },
@@ -40,6 +41,10 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const [orders, setOrders] = useState<Order[]>(() => readStore('mrk-orders', []))
   const [tables, setTables] = useState<DiningTable[]>(() => readStore('mrk-tables', seedTables))
   const [stock, setStock] = useState<StockItem[]>(() => readStore('mrk-stock', []))
+  const [recipes, setRecipes] = useState<Record<number, RecipeLine[]>>(() => readStore('mrk-recipes', {}))
+  const [recipeMenuId, setRecipeMenuId] = useState<number>(() => seedMenu[0]?.id ?? 0)
+  const [recipeStockId, setRecipeStockId] = useState<number>(0)
+  const [recipeQuantity, setRecipeQuantity] = useState('')
   const [stockName, setStockName] = useState('')
   const [stockUnit, setStockUnit] = useState('kg')
   const [stockQuantity, setStockQuantity] = useState('')
@@ -71,6 +76,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   useEffect(() => { localStorage.setItem('mrk-orders', JSON.stringify(orders)) }, [orders])
   useEffect(() => { localStorage.setItem('mrk-tables', JSON.stringify(tables)) }, [tables])
   useEffect(() => { localStorage.setItem('mrk-stock', JSON.stringify(stock)) }, [stock])
+  useEffect(() => { localStorage.setItem('mrk-recipes', JSON.stringify(recipes)) }, [recipes])
 
   const filtered = useMemo(() => menuItems.filter(item => item.available && (category === 'All items' || item.category === category) && item.name.toLowerCase().includes(search.toLowerCase())), [menuItems, category, search])
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -95,6 +101,16 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   function adjustStock(id: number, amount: number) {
     setStock(current => current.map(item => item.id === id ? { ...item, quantity: Math.max(0, Number((item.quantity + amount).toFixed(3))) } : item))
   }
+  function addRecipeIngredient() {
+    const quantity = Number(recipeQuantity)
+    if (!recipeMenuId || !recipeStockId || !Number.isFinite(quantity) || quantity <= 0) { notify('Select a dish, ingredient and valid quantity'); return }
+    setRecipes(current => ({ ...current, [recipeMenuId]: [...(current[recipeMenuId] ?? []).filter(line => line.stockItemId !== recipeStockId), { stockItemId: recipeStockId, quantity }] }))
+    setRecipeQuantity('')
+    notify('Recipe ingredient saved')
+  }
+  function removeRecipeIngredient(stockItemId: number) {
+    setRecipes(current => ({ ...current, [recipeMenuId]: (current[recipeMenuId] ?? []).filter(line => line.stockItemId !== stockItemId) }))
+  }
   function notify(message: string) { setNotice(message); window.setTimeout(() => setNotice(''), 3500) }
   function addItem(item: MenuItem) {
     setCart(current => { const found = current.find(line => line.id === item.id); return found ? current.map(line => line.id === item.id ? { ...line, quantity: line.quantity + 1 } : line) : [...current, { ...item, quantity: 1 }] })
@@ -102,10 +118,25 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   function changeQuantity(id: number, amount: number) { setCart(current => current.map(line => line.id === id ? { ...line, quantity: line.quantity + amount } : line).filter(line => line.quantity > 0)) }
   function finishOrder() {
     if (!cart.length) return
+    const required = new Map<number, number>()
+    const unmappedItems: string[] = []
+    for (const line of cart) {
+      const recipe = recipes[line.id] ?? []
+      if (!recipe.length) unmappedItems.push(line.name)
+      for (const ingredient of recipe) required.set(ingredient.stockItemId, (required.get(ingredient.stockItemId) ?? 0) + ingredient.quantity * line.quantity)
+    }
+    const shortages = [...required.entries()].map(([stockId, amount]) => {
+      const item = stock.find(entry => entry.id === stockId)
+      return !item ? `An ingredient in the recipe is missing from inventory` : item.quantity + 0.000001 < amount ? `${item.name}: need ${Number(amount.toFixed(3))} ${item.unit}, available ${item.quantity} ${item.unit}` : ''
+    }).filter(Boolean)
+    if (shortages.length) { notify(`Not enough stock: ${shortages.join('; ')}`); return }
+    const updatedStock = stock.map(item => required.has(item.id) ? { ...item, quantity: Math.max(0, Number((item.quantity - (required.get(item.id) ?? 0)).toFixed(3))) } : item)
+    if (required.size) setStock(updatedStock)
     const order: Order = { id: `MRK-${Date.now().toString().slice(-6)}`, createdAt: new Date().toISOString(), items: cart, subtotal, tax, total, type: orderType, table: orderType === 'Dine in' ? table : 'Takeaway', payment, status: 'Preparing' }
     setOrders(current => [order, ...current])
     if (orderType === 'Dine in') setTables(current => current.map(t => t.id === table ? { ...t, status: 'Occupied' } : t))
-    setCart([]); setShowCheckout(false); setActiveNav('Orders'); setSelectedReceipt(order); notify(`Order ${order.id} created successfully`)
+    setCart([]); setShowCheckout(false); setActiveNav('Orders'); setSelectedReceipt(order)
+    notify(unmappedItems.length ? `Order created. Recipe not set for: ${unmappedItems.join(', ')}; those items did not deduct stock.` : `Order ${order.id} created and stock deducted`)
   }
   function updateOrderStatus(id: string, status: Order['status']) {
     setOrders(current => current.map(order => order.id === id ? { ...order, status } : order))
@@ -238,7 +269,21 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
             <div className="card-heading"><div><h2>Stock register</h2><p>{stock.length} items · Update quantities when stock comes in or is used.</p></div>{lowStockItems.length > 0 && <span className="inventory-alert">{lowStockItems.length} need attention</span>}</div>
             {stock.length ? <div className="table-scroll"><table className="data-table inventory-table"><thead><tr><th>Item</th><th>Available</th><th>Minimum</th><th>Cost / unit</th><th>Stock value</th><th>Stock action</th></tr></thead><tbody>{stock.map(item => <tr key={item.id}><td><b>{item.name}</b><small className="inventory-unit">{item.unit}</small></td><td><b>{item.quantity} {item.unit}</b>{item.quantity <= item.minimum && <span className="inventory-low">Low stock</span>}</td><td>{item.minimum} {item.unit}</td><td>{money(item.costPerUnit)}</td><td><b>{money(item.quantity * item.costPerUnit)}</b></td><td><div className="inventory-actions"><button onClick={() => adjustStock(item.id, -1)} disabled={item.quantity <= 0} aria-label={`Use one ${item.unit} of ${item.name}`}>−</button><button onClick={() => adjustStock(item.id, 1)} aria-label={`Add one ${item.unit} of ${item.name}`}>+</button><button className="inventory-delete" onClick={() => { if (window.confirm(`Delete ${item.name} from inventory?`)) setStock(current => current.filter(row => row.id !== item.id)) }} aria-label={`Delete ${item.name}`}><Trash2 size={13}/></button></div></td></tr>)}</tbody></table></div> : <Empty icon={<Package size={22}/>} title="No inventory added yet" text="Add your first ingredient above. Use your real quantities; no sample stock is pre-filled." action="Add first item" onClick={() => document.querySelector<HTMLInputElement>('.inventory-add input')?.focus()}/>}
           </section>
-          <p className="inventory-note"><CircleAlert size={14}/> Stock quantities are updated manually for now. They are shared with signed-in workspace users, but are not automatically deducted when an order is placed because recipes and ingredient quantities have not been configured.</p>
+          <section className="content-card recipe-builder">
+            <div className="card-heading"><div><h2>Recipe mapping · Automatic stock deduction</h2><p>Har dish ke liye ek serving mein lagne wali ingredient quantity set karein. Quantity inventory wali same unit mein honi chahiye.</p></div></div>
+            {stock.length && menuItems.length ? <>
+              <div className="recipe-form">
+                <label className="editor-label">Menu dish<select value={recipeMenuId} onChange={e => setRecipeMenuId(Number(e.target.value))}>{menuItems.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label className="editor-label">Ingredient<select value={recipeStockId} onChange={e => setRecipeStockId(Number(e.target.value))}><option value={0}>Select ingredient</option>{stock.map(item => <option key={item.id} value={item.id}>{item.name} ({item.unit})</option>)}</select></label>
+                <label className="editor-label">Quantity per serving<input type="number" min="0.001" step="0.001" value={recipeQuantity} onChange={e => setRecipeQuantity(e.target.value)} placeholder="e.g. 0.15"/></label>
+                <button className="primary-button recipe-add-button" disabled={!recipeStockId || !recipeQuantity || Number(recipeQuantity) <= 0} onClick={addRecipeIngredient}><Plus size={14}/> Add ingredient</button>
+              </div>
+              <div className="recipe-current"><strong>Recipe for {menuItems.find(item => item.id === recipeMenuId)?.name ?? 'selected dish'}</strong>
+                {(recipes[recipeMenuId] ?? []).length ? (recipes[recipeMenuId] ?? []).map(line => { const ingredient = stock.find(item => item.id === line.stockItemId); return <div className="recipe-line" key={line.stockItemId}><span>{ingredient?.name ?? 'Missing inventory item'}</span><b>{line.quantity} {ingredient?.unit ?? ''} / serving</b><button onClick={() => removeRecipeIngredient(line.stockItemId)} aria-label="Remove recipe ingredient"><Trash2 size={13}/></button></div> }) : <p className="recipe-empty">No ingredients mapped yet. Add the ingredients used in one serving of this dish.</p>}
+              </div>
+            </> : <p className="recipe-empty">Pehle Inventory mein ingredients aur Menu Management mein dishes add karein. Phir yahan recipe mapping set karein.</p>}
+          </section>
+          <p className="inventory-note"><CircleAlert size={14}/> Automatic deduction sirf un dishes par chalega jinki recipe yahan configure ki gayi hai. Recipe quantity inventory ke same unit mein daalein (jaise rice 0.15 kg per serving). Stock kam hua toh order confirm nahi hoga. Jin dishes ki recipe nahi bani, unka stock deduct nahi hoga.</p>
         </div>}
 
         {activeNav === 'Customers' && <section className="content-card"><div className="card-heading"><div><h2>Guest activity</h2><p>Customer profiles can be added when customer details are collected at checkout.</p></div><span className="coming-chip">BASIC CRM</span></div><div className="customer-summary"><div><span>Recorded orders</span><b>{orders.length}</b></div><div><span>Average order value</span><b>{money(orders.length ? orders.reduce((s, o) => s + o.total, 0) / orders.length : 0)}</b></div><div><span>Repeat order data</span><b>Not collected</b></div></div><div className="info-note"><CircleAlert size={17}/> Guest names and phone numbers are not collected yet. This avoids storing personal information without a clear business need. Customer profiles can be enabled as a later step.</div></section>}
