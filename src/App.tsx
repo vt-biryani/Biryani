@@ -15,6 +15,8 @@ type DiningTable = { id: string; seats: number; status: 'Available' | 'Occupied'
 type StockItem = { id: number; name: string; unit: string; quantity: number; minimum: number; costPerUnit: number }
 type RecipeLine = { stockItemId: number; quantity: number }
 type Expense = { id: string; date: string; category: string; description: string; amount: number; payment: 'Cash' | 'UPI' | 'Card' }
+type Supplier = { id: string; name: string; phone: string; business: string; address: string }
+type Purchase = { id: string; date: string; supplierId: string; supplierName: string; stockItemId?: number; stockItemName?: string; quantity?: number; amount: number; payment: 'Cash' | 'UPI' | 'Card'; paymentStatus: 'Paid' | 'Pending'; notes: string }
 
 const seedMenu: MenuItem[] = [
   { id: 1, name: 'Chicken Dum Biryani', category: 'Biryani', price: 220, tag: 'Popular', available: true },
@@ -44,6 +46,20 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const [stock, setStock] = useState<StockItem[]>(() => readStore('mrk-stock', []))
   const [recipes, setRecipes] = useState<Record<number, RecipeLine[]>>(() => readStore('mrk-recipes', {}))
   const [expenses, setExpenses] = useState<Expense[]>(() => readStore('mrk-expenses', []))
+  const [suppliers, setSuppliers] = useState<Supplier[]>(() => readStore('mrk-suppliers', []))
+  const [purchases, setPurchases] = useState<Purchase[]>(() => readStore('mrk-purchases', []))
+  const [supplierName, setSupplierName] = useState('')
+  const [supplierPhone, setSupplierPhone] = useState('')
+  const [supplierBusiness, setSupplierBusiness] = useState('')
+  const [supplierAddress, setSupplierAddress] = useState('')
+  const [purchaseSupplierId, setPurchaseSupplierId] = useState('')
+  const [purchaseStockId, setPurchaseStockId] = useState('')
+  const [purchaseQuantity, setPurchaseQuantity] = useState('')
+  const [purchaseAmount, setPurchaseAmount] = useState('')
+  const [purchaseDate, setPurchaseDate] = useState(todayKey())
+  const [purchasePayment, setPurchasePayment] = useState<'Cash' | 'UPI' | 'Card'>('Cash')
+  const [purchasePaymentStatus, setPurchasePaymentStatus] = useState<'Paid' | 'Pending'>('Paid')
+  const [purchaseNotes, setPurchaseNotes] = useState('')
   const [expenseCategory, setExpenseCategory] = useState('Ingredients')
   const [expenseDescription, setExpenseDescription] = useState('')
   const [expenseAmount, setExpenseAmount] = useState('')
@@ -109,6 +125,8 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   useEffect(() => { localStorage.setItem('mrk-stock', JSON.stringify(stock)) }, [stock])
   useEffect(() => { localStorage.setItem('mrk-recipes', JSON.stringify(recipes)) }, [recipes])
   useEffect(() => { localStorage.setItem('mrk-expenses', JSON.stringify(expenses)) }, [expenses])
+  useEffect(() => { localStorage.setItem('mrk-suppliers', JSON.stringify(suppliers)) }, [suppliers])
+  useEffect(() => { localStorage.setItem('mrk-purchases', JSON.stringify(purchases)) }, [purchases])
 
   const filtered = useMemo(() => menuItems.filter(item => item.available && (category === 'All items' || item.category === category) && item.name.toLowerCase().includes(search.toLowerCase())), [menuItems, category, search])
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -148,6 +166,9 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const reportExpenses = expenses.filter(expense => reportRange === 'Today' ? expense.date === todayKey() : reportRange === '7 days' ? Date.now() - new Date(expense.date + 'T00:00:00').getTime() < 7 * 86400000 : true).sort((a, b) => b.date.localeCompare(a.date))
   const expenseTotal = reportExpenses.reduce((sum, expense) => sum + expense.amount, 0)
   const cashAfterExpenses = collectedTotal - expenseTotal
+  const purchaseTotal = purchases.reduce((sum, purchase) => sum + purchase.amount, 0)
+  const pendingSupplierPayments = purchases.filter(purchase => purchase.paymentStatus === 'Pending').reduce((sum, purchase) => sum + purchase.amount, 0)
+  const paidPurchases = purchases.filter(purchase => purchase.paymentStatus === 'Paid').reduce((sum, purchase) => sum + purchase.amount, 0)
   const popularItems = menuItems.map(item => ({ ...item, sold: orders.reduce((sum, order) => sum + order.items.filter(line => line.id === item.id).reduce((n, line) => n + line.quantity, 0), 0) })).sort((a, b) => b.sold - a.sold).slice(0, 5)
   const dashboardOrders = dashboardRange === 'Today' ? todayOrders : dashboardRange === '7 days' ? orders.filter(o => Date.now() - new Date(o.createdAt).getTime() < 7 * 86400000) : orders
   const dashboardRevenue = dashboardOrders.reduce((sum, order) => sum + order.total, 0)
@@ -186,6 +207,30 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   function removeExpense(id: string) {
     setExpenses(current => current.filter(expense => expense.id !== id))
     notify('Expense removed')
+  }
+  function addSupplier() {
+    if (!supplierName.trim()) { notify('Enter supplier name'); return }
+    const phone = supplierPhone.replace(/\\D/g, '')
+    if (supplierPhone.trim() && phone.length < 10) { notify('Enter a valid supplier phone number'); return }
+    setSuppliers(current => [...current, { id: 'SUP-' + Date.now(), name: supplierName.trim(), phone, business: supplierBusiness.trim(), address: supplierAddress.trim() }])
+    setSupplierName(''); setSupplierPhone(''); setSupplierBusiness(''); setSupplierAddress(''); notify('Supplier saved')
+  }
+  function addPurchase() {
+    const amount = Number(purchaseAmount), supplier = suppliers.find(item => item.id === purchaseSupplierId)
+    const stockItem = purchaseStockId ? stock.find(item => item.id === Number(purchaseStockId)) : undefined
+    const quantity = purchaseQuantity === '' ? undefined : Number(purchaseQuantity)
+    if (!supplier) { notify('Select a supplier'); return }
+    if (!purchaseDate || !Number.isFinite(amount) || amount <= 0) { notify('Enter a valid purchase date and amount'); return }
+    if (purchaseStockId && (!stockItem || quantity === undefined || !Number.isFinite(quantity) || quantity <= 0)) { notify('Enter a valid quantity for the selected stock item'); return }
+    const record: Purchase = { id: 'PUR-' + Date.now(), date: purchaseDate, supplierId: supplier.id, supplierName: supplier.name, stockItemId: stockItem?.id, stockItemName: stockItem?.name, quantity, amount, payment: purchasePayment, paymentStatus: purchasePaymentStatus, notes: purchaseNotes.trim() }
+    setPurchases(current => [record, ...current])
+    if (stockItem && quantity !== undefined) setStock(current => current.map(item => item.id === stockItem.id ? { ...item, quantity: Number((item.quantity + quantity).toFixed(3)), costPerUnit: amount / quantity } : item))
+    setPurchaseAmount(''); setPurchaseQuantity(''); setPurchaseStockId(''); setPurchaseNotes(''); setPurchaseDate(todayKey())
+    notify(stockItem ? 'Purchase saved and inventory updated' : 'Purchase saved')
+  }
+  function markPurchasePaid(id: string) {
+    setPurchases(current => current.map(purchase => purchase.id === id ? { ...purchase, paymentStatus: 'Paid' } : purchase))
+    notify('Supplier payment marked as paid')
   }
   function addStockItem() {
     const quantity = Number(stockQuantity), minimum = Number(stockMinimum), cost = Number(stockCost)
@@ -344,9 +389,9 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   const nav = [
     { label: 'Dashboard', icon: LayoutDashboard }, { label: 'Point of sale', icon: ShoppingCart }, { label: 'Orders', icon: ShoppingBag },
     { label: 'Tables', icon: Table2 }, { label: 'QR Menu', icon: QrCode }, { label: 'Kitchen display', icon: Soup }, { label: 'Menu management', icon: MenuIcon },
-    { label: 'Customers', icon: Users }, { label: 'Inventory', icon: Package }, { label: 'AI food assistant', icon: Sparkles }, { label: 'Reports', icon: BarChart3 },
+    { label: 'Customers', icon: Users }, { label: 'Inventory', icon: Package }, { label: 'Suppliers & purchases', icon: Wallet }, { label: 'AI food assistant', icon: Sparkles }, { label: 'Reports', icon: BarChart3 },
   ]
-  const pageCopy: Record<string, string> = { Dashboard: 'Your restaurant at a glance. Track sales, orders and service in real time.', 'Point of sale': 'Build an order, choose a table and collect payment at the counter.', Orders: 'Track every order from preparation to completion.', Tables: 'Manage seating, occupancy and table availability.', 'QR Menu': 'Create printable QR codes so guests can browse the menu and order from their table.', 'Kitchen display': 'A live queue for the kitchen team.', 'Menu management': 'Manage dishes, categories, pricing and availability.', Customers: 'A quick view of guest activity from recorded orders.', Inventory: 'Track ingredients, stock levels and estimated stock value.', Reports: 'Review sales performance and popular menu items.' }
+  const pageCopy: Record<string, string> = { Dashboard: 'Your restaurant at a glance. Track sales, orders and service in real time.', 'Point of sale': 'Build an order, choose a table and collect payment at the counter.', Orders: 'Track every order from preparation to completion.', Tables: 'Manage seating, occupancy and table availability.', 'QR Menu': 'Create printable QR codes so guests can browse the menu and order from their table.', 'Kitchen display': 'A live queue for the kitchen team.', 'Menu management': 'Manage dishes, categories, pricing and availability.', Customers: 'A quick view of guest activity from recorded orders.', Inventory: 'Track ingredients, stock levels and estimated stock value.', 'Suppliers & purchases': 'Manage suppliers, record ingredient purchases and track pending payments.', Reports: 'Review sales performance and popular menu items.' }
 
   return <div className="app-shell">
     <aside className={mobileNav ? 'sidebar mobile-open' : 'sidebar'}>
@@ -443,7 +488,42 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
           <p className="inventory-note"><CircleAlert size={14}/> Automatic deduction sirf un dishes par chalega jinki recipe yahan configure ki gayi hai. Recipe quantity inventory ke same unit mein daalein (jaise rice 0.15 kg per serving). Stock kam hua toh order confirm nahi hoga. Jin dishes ki recipe nahi bani, unka stock deduct nahi hoga.</p>
         </div>}
 
-        {activeNav === 'Customers' && <div className="customer-crm"><section className="content-card"><div className="card-heading"><div><h2>Customer loyalty</h2><p>Customer history is grouped by mobile number collected at checkout.</p></div><span className="coming-chip">CUSTOMER CRM</span></div><div className="customer-summary"><div><span>Known customers</span><b>{customerProfiles.length}</b></div><div><span>Repeat customers</span><b>{customerProfiles.filter(c => c.visits > 1).length}</b></div><div><span>Customer-linked sales</span><b>{money(customerProfiles.reduce((sum,c) => sum + c.spend, 0))}</b></div><div><span>Points in circulation</span><b>{customerProfiles.reduce((sum,c) => sum + c.pointsBalance, 0).toLocaleString('en-IN')}</b></div></div><p className="customer-privacy-note"><CircleAlert size={14}/> Customer details are optional. Ask permission before recording a guest’s phone number. Existing orders remain unchanged.</p></section><section className="content-card"><div className="card-heading"><div><h2>Customer directory</h2><p>{customerProfiles.length} profiles · Sorted by lifetime spend</p></div></div>{customerProfiles.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Customer</th><th>Mobile</th><th>Visits</th><th>Lifetime spend</th><th>Points balance</th><th>Last visit</th><th>Loyalty</th></tr></thead><tbody>{customerProfiles.map(customer => <tr key={customer.phone}><td><b>{customer.name}</b></td><td>{customer.phone}</td><td><b>{customer.visits}</b></td><td><b>{money(customer.spend)}</b></td><td><b>{customer.pointsBalance}</b> pts</td><td>{new Date(customer.lastVisit).toLocaleDateString('en-IN')}</td><td><span className={customer.visits > 1 ? 'customer-repeat' : 'customer-new'}>{customer.visits > 1 ? 'Repeat guest' : 'New guest'}</span></td></tr>)}</tbody></table></div> : <Empty icon={<Users size={22}/>} title="No customer profiles yet" text="Add a guest name and mobile number when confirming a POS order. Their visit history will appear here." action="Create an order" onClick={() => setActiveNav('Point of sale')}/>}</section></div>}
+        {activeNav === 'Suppliers & purchases' && <div className="supplier-page">
+          <div className="inventory-kpis supplier-kpis">
+            <div className="stat-card"><div className="stat-top"><span>Suppliers</span><Users size={17}/></div><strong>{suppliers.length}</strong><small>Saved supplier contacts</small></div>
+            <div className="stat-card"><div className="stat-top"><span>Total purchases</span><Package size={17}/></div><strong>{money(purchaseTotal)}</strong><small>{purchases.length} purchase records</small></div>
+            <div className="stat-card"><div className="stat-top"><span>Pending payments</span><Wallet size={17}/></div><strong>{money(pendingSupplierPayments)}</strong><small>Paid purchases: {money(paidPurchases)}</small></div>
+          </div>
+          <section className="content-card"><div className="card-heading"><div><h2>Add supplier</h2><p>Save your regular ingredient and packaging vendors.</p></div></div>
+            <div className="supplier-form">
+              <label className="editor-label">Supplier name<input value={supplierName} onChange={e => setSupplierName(e.target.value)} placeholder="e.g. Rahul Traders"/></label>
+              <label className="editor-label">Phone<input value={supplierPhone} onChange={e => setSupplierPhone(e.target.value.replace(/[^0-9+ -]/g, '').slice(0,16))} placeholder="Mobile number" inputMode="tel"/></label>
+              <label className="editor-label">Business / company<input value={supplierBusiness} onChange={e => setSupplierBusiness(e.target.value)} placeholder="Company name (optional)"/></label>
+              <label className="editor-label">Address<input value={supplierAddress} onChange={e => setSupplierAddress(e.target.value)} placeholder="Area / address (optional)"/></label>
+              <button className="primary-button" disabled={!supplierName.trim()} onClick={addSupplier}><Plus size={14}/> Save supplier</button>
+            </div>
+            <div className="supplier-directory">{suppliers.length ? suppliers.map(supplier => <div className="supplier-row" key={supplier.id}><div><b>{supplier.name}</b><small>{[supplier.business, supplier.phone, supplier.address].filter(Boolean).join(' · ') || 'No extra details'}</small></div><span>{purchases.filter(purchase => purchase.supplierId === supplier.id).length} purchases</span></div>) : <p className="expense-empty">No suppliers yet. Add your first supplier above.</p>}</div>
+          </section>
+          <section className="content-card"><div className="card-heading"><div><h2>Record a purchase</h2><p>Link an inventory item to automatically add the received quantity to stock.</p></div></div>
+            <div className="purchase-form">
+              <label className="editor-label">Supplier<select value={purchaseSupplierId} onChange={e => setPurchaseSupplierId(e.target.value)}><option value="">Select supplier</option>{suppliers.map(supplier => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
+              <label className="editor-label">Purchase date<input type="date" value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)}/></label>
+              <label className="editor-label">Inventory item (optional)<select value={purchaseStockId} onChange={e => { setPurchaseStockId(e.target.value); setPurchaseQuantity('') }}><option value="">No stock link</option>{stock.map(item => <option key={item.id} value={item.id}>{item.name} ({item.unit})</option>)}</select></label>
+              {purchaseStockId && <label className="editor-label">Quantity received ({stock.find(item => item.id === Number(purchaseStockId))?.unit ?? 'unit'})<input type="number" min="0.001" step="0.001" value={purchaseQuantity} onChange={e => setPurchaseQuantity(e.target.value)} placeholder="e.g. 10"/></label>}
+              <label className="editor-label">Total amount (₹)<input type="number" min="0.01" step="0.01" value={purchaseAmount} onChange={e => setPurchaseAmount(e.target.value)} placeholder="0"/></label>
+              <label className="editor-label">Payment method<select value={purchasePayment} onChange={e => setPurchasePayment(e.target.value as Purchase['payment'])}><option>Cash</option><option>UPI</option><option>Card</option></select></label>
+              <label className="editor-label">Payment status<select value={purchasePaymentStatus} onChange={e => setPurchasePaymentStatus(e.target.value as Purchase['paymentStatus'])}><option>Paid</option><option>Pending</option></select></label>
+              <label className="editor-label purchase-notes-field">Notes (optional)<input value={purchaseNotes} onChange={e => setPurchaseNotes(e.target.value)} placeholder="Invoice number or purchase details"/></label>
+              <button className="primary-button" disabled={!purchaseSupplierId || !purchaseAmount || Number(purchaseAmount) <= 0 || (!!purchaseStockId && (!purchaseQuantity || Number(purchaseQuantity) <= 0))} onClick={addPurchase}><Plus size={14}/> Save purchase</button>
+            </div>
+            <p className="expense-disclaimer">When an inventory item and quantity are selected, received stock is added immediately. The item's cost per unit is updated using this purchase amount divided by quantity. Saving a purchase without a stock item records only the purchase.</p>
+          </section>
+          <section className="content-card"><div className="card-heading"><div><h2>Purchase history</h2><p>{purchases.length} records · Newest first</p></div></div>
+            {purchases.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Date / ID</th><th>Supplier</th><th>Stock received</th><th>Amount</th><th>Payment</th><th>Action</th></tr></thead><tbody>{purchases.map(purchase => <tr key={purchase.id}><td><b>{purchase.date}</b><small>{purchase.id}</small></td><td><b>{purchase.supplierName}</b>{purchase.notes && <small>{purchase.notes}</small>}</td><td>{purchase.stockItemName ? <>{purchase.stockItemName}<small>{purchase.quantity} units</small></> : 'Not linked'}</td><td><b>{money(purchase.amount)}</b></td><td><span className={purchase.paymentStatus === 'Paid' ? 'payment-state paid' : 'payment-state unpaid'}>{purchase.paymentStatus}</span><small>{purchase.payment}</small></td><td>{purchase.paymentStatus === 'Pending' ? <button className="collect-payment-button" onClick={() => markPurchasePaid(purchase.id)}>Mark paid</button> : <span className="expense-disclaimer">Settled</span>}</td></tr>)}</tbody></table></div> : <p className="expense-empty">No purchases recorded yet. Add a supplier, then record your first purchase.</p>}
+          </section>
+        </div>}
+
+         {activeNav === 'Customers' && <div className="customer-crm"><section className="content-card"><div className="card-heading"><div><h2>Customer loyalty</h2><p>Customer history is grouped by mobile number collected at checkout.</p></div><span className="coming-chip">CUSTOMER CRM</span></div><div className="customer-summary"><div><span>Known customers</span><b>{customerProfiles.length}</b></div><div><span>Repeat customers</span><b>{customerProfiles.filter(c => c.visits > 1).length}</b></div><div><span>Customer-linked sales</span><b>{money(customerProfiles.reduce((sum,c) => sum + c.spend, 0))}</b></div><div><span>Points in circulation</span><b>{customerProfiles.reduce((sum,c) => sum + c.pointsBalance, 0).toLocaleString('en-IN')}</b></div></div><p className="customer-privacy-note"><CircleAlert size={14}/> Customer details are optional. Ask permission before recording a guest’s phone number. Existing orders remain unchanged.</p></section><section className="content-card"><div className="card-heading"><div><h2>Customer directory</h2><p>{customerProfiles.length} profiles · Sorted by lifetime spend</p></div></div>{customerProfiles.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Customer</th><th>Mobile</th><th>Visits</th><th>Lifetime spend</th><th>Points balance</th><th>Last visit</th><th>Loyalty</th></tr></thead><tbody>{customerProfiles.map(customer => <tr key={customer.phone}><td><b>{customer.name}</b></td><td>{customer.phone}</td><td><b>{customer.visits}</b></td><td><b>{money(customer.spend)}</b></td><td><b>{customer.pointsBalance}</b> pts</td><td>{new Date(customer.lastVisit).toLocaleDateString('en-IN')}</td><td><span className={customer.visits > 1 ? 'customer-repeat' : 'customer-new'}>{customer.visits > 1 ? 'Repeat guest' : 'New guest'}</span></td></tr>)}</tbody></table></div> : <Empty icon={<Users size={22}/>} title="No customer profiles yet" text="Add a guest name and mobile number when confirming a POS order. Their visit history will appear here." action="Create an order" onClick={() => setActiveNav('Point of sale')}/>}</section></div>}
 
         {activeNav === 'Reports' && <div className="reports-view"><section className="content-card"><div className="card-heading"><div><h2>Sales overview</h2><p>Revenue from orders recorded in this workspace</p></div><div className="report-actions"><select className="report-select" value={reportRange} onChange={e => setReportRange(e.target.value)}><option>Today</option><option>7 days</option><option>All time</option></select><button className="outline-button" onClick={exportReportCsv}>Export CSV</button></div></div><div className="report-kpis"><div><span>Total revenue</span><b>{money(reportSales)}</b></div><div><span>Orders</span><b>{reportOrders.length}</b></div><div><span>Average ticket</span><b>{money(reportOrders.length ? reportSales / reportOrders.length : 0)}</b></div></div><div className="report-bars">{Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const key = d.toLocaleDateString('en-CA'); const amount = orders.filter(o => o.createdAt.slice(0, 10) === key).reduce((s, o) => s + o.total, 0); const max = Math.max(1, ...Array.from({ length: 7 }, (_, j) => { const x = new Date(); x.setDate(x.getDate() - (6 - j)); return orders.filter(o => o.createdAt.slice(0, 10) === x.toLocaleDateString('en-CA')).reduce((s, o) => s + o.total, 0) })); return <div className="bar-column" key={key}><div className="bar-track"><div className="bar-fill" style={{ height: `${Math.max(4, amount / max * 100)}%` }} title={money(amount)}/></div><span>{d.toLocaleDateString('en-IN', { weekday: 'short' })}</span></div> })}</div></section><section className="content-card collection-card"><div className="card-heading"><div><h2>Payment collection</h2><p>Confirmed payments only · {paidReportOrders.length} paid orders</p></div><span className="collection-period">{reportRange}</span></div><div className="collection-total"><span>Total collected</span><strong>{money(collectedTotal)}</strong></div><div className="collection-methods">{paymentBreakdown.map(entry => <div className="collection-method" key={entry.method}><div><span>{entry.method}</span><b>{money(entry.amount)}</b></div><small>{entry.count} paid {entry.count === 1 ? 'order' : 'orders'}</small><div className="collection-track"><i style={{ width: (collectedTotal ? entry.amount / collectedTotal * 100 : 0) + '%' }}/></div></div>)}</div><div className="collection-pending"><span>Payment pending</span><b>{money(pendingCollection)}</b></div></section><section className="content-card expense-card"><div className="card-heading"><div><h2>Expense management</h2><p>Record daily operating expenses · {reportExpenses.length} entries</p></div><span className="collection-period">{reportRange}</span></div><div className="expense-kpis"><div><span>Recorded expenses</span><b>{money(expenseTotal)}</b></div><div><span>Collected − expenses</span><b className={cashAfterExpenses < 0 ? 'expense-negative' : ''}>{money(cashAfterExpenses)}</b></div></div><div className="expense-form"><label>Category<select value={expenseCategory} onChange={e => setExpenseCategory(e.target.value)}><option>Ingredients</option><option>Staff salary</option><option>Rent</option><option>Electricity</option><option>Gas</option><option>Packaging</option><option>Delivery</option><option>Maintenance</option><option>Marketing</option><option>Other</option></select></label><label>Description<input value={expenseDescription} onChange={e => setExpenseDescription(e.target.value)} placeholder="e.g. Vegetable purchase"/></label><label>Amount (₹)<input type="number" min="1" step="0.01" value={expenseAmount} onChange={e => setExpenseAmount(e.target.value)} placeholder="0"/></label><label>Paid via<select value={expensePayment} onChange={e => setExpensePayment(e.target.value as Expense['payment'])}><option>Cash</option><option>UPI</option><option>Card</option></select></label><button className="primary-button" onClick={addExpense}>＋ Add expense</button></div><div className="expense-list">{reportExpenses.length ? reportExpenses.map(expense => <div className="expense-row" key={expense.id}><div><b>{expense.description}</b><small>{expense.category} · {expense.date} · {expense.payment}</small></div><strong>{money(expense.amount)}</strong><button aria-label="Delete expense" title="Delete expense" onClick={() => removeExpense(expense.id)}>×</button></div>) : <p className="expense-empty">No expenses recorded for this period.</p>}</div><small className="expense-disclaimer">This is a cash-flow estimate based on payments marked Paid and expenses entered here. It is not a full accounting profit calculation.</small></section><section className="content-card"><div className="card-heading"><div><h2>Top selling items</h2><p>Quantity sold across selected history</p></div></div>{popularItems.map(item => <div className="popular-item report-item" key={item.id}><span className="popular-rank">•</span><div><b>{item.name}</b><small>{item.category}</small></div><strong>{item.sold} sold</strong></div>)}</section></div>}
       </div>
