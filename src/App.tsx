@@ -210,7 +210,7 @@ export default function App({ onSignOut }: { onSignOut?: () => void }) {
   }
   function addSupplier() {
     if (!supplierName.trim()) { notify('Enter supplier name'); return }
-    const phone = supplierPhone.replace(/\\D/g, '')
+    const phone = supplierPhone.replace(/\D/g, '')
     if (supplierPhone.trim() && phone.length < 10) { notify('Enter a valid supplier phone number'); return }
     setSuppliers(current => [...current, { id: 'SUP-' + Date.now(), name: supplierName.trim(), phone, business: supplierBusiness.trim(), address: supplierAddress.trim() }])
     setSupplierName(''); setSupplierPhone(''); setSupplierBusiness(''); setSupplierAddress(''); notify('Supplier saved')
